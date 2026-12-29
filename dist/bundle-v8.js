@@ -215,8 +215,9 @@ const roleInfo={
  employee:['05','Documentos e solicitações'],
  auditor:['06','Consulta de evidências e relatórios']
 };
+const modulesForRole={platform:'Plataforma',admin:'Empresa',dpo:'Privacidade',security:'Segurança',employee:'Operação',auditor:'Auditoria'};
 function publicHeader(){
- return '<header class="public-nav"><a href="#home" aria-label="Custevia · Início">'+brand()+'</a><nav class="navlinks" aria-label="Navegação principal"><a href="#recursos">Soluções</a><a href="#fluxo">Como funciona</a><a href="#setores">Setores</a><a href="#portal">Portal do titular</a></nav><div class="actions">'+btn('Acessar plataforma','login','lock','primary')+'</div></header>';
+ return '<header class="public-nav"><a href="#home" aria-label="Custevia · Início">'+brand()+'</a><nav class="navlinks" aria-label="Navegação principal"><a href="#recursos">Soluções</a><a href="#fluxo">Como funciona</a><a href="#explorador">Módulos</a><a href="#setores">Setores</a><a href="#portal">Portal do titular</a></nav><div class="actions">'+btn('Acessar plataforma','login','lock','primary')+'</div></header>';
 }
 function landing(){
  root.innerHTML='<div class="landing">'+publicHeader()+'<main><section class="hero"><div class="hero-copy"><div class="eyebrow"><i class="live-dot"></i> Governança corporativa</div><h1>Seus dados sob <span>controle.</span></h1><p>Centralize a proteção de informações, a privacidade e a continuidade da operação em uma plataforma para toda a empresa.</p><div class="actions">'+btn('Acessar plataforma','login','lock','primary')+'<a class="btn ghost" href="#recursos">Explorar soluções <span aria-hidden="true">↗</span></a></div><div class="hero-caption"><span>01 / 03</span><i></i><span>Privacidade · Segurança · Continuidade</span></div></div><div class="hero-media"><img src="/assets/datacenter.webp" alt="Corredor de servidores com iluminação esmeralda" fetchpriority="high"><div class="hero-image-label"><span class="live-dot"></span> Infraestrutura de informação</div></div></section>'+
@@ -234,18 +235,35 @@ function landing(){
  '<section class="section sectors" id="setores"><div class="section-head"><div><div class="eyebrow">Aplicações</div><h2>Para diferentes operações</h2></div></div><div class="sector-grid">'+[
  [9,'Jurídico e conformidade'],[18,'Saúde e clínicas'],[22,'Tecnologia e operações'],[24,'Empresas e consultorias']
  ].map(([n,t])=>'<article class="sector"><img src="'+photo(n)+'" alt="" loading="lazy"><h3>'+t+'</h3></article>').join('')+'</div></section>'+
+ '<section class="section explorer" id="explorador"><div class="section-head"><div><div class="eyebrow">Recursos em detalhe</div><h2>Explore os módulos</h2><p>Veja como cada frente apoia a rotina da equipe.</p></div></div><div class="explorer-tabs" role="tablist" aria-label="Frentes da plataforma">'+[['governance','Governança'],['security','Segurança'],['continuity','Continuidade']].map(([k,t],i)=>'<button role="tab" aria-controls="explorer-panel" aria-selected="'+(!i)+'" data-action="explore" data-kind="'+k+'">'+t+'</button>').join('')+'</div><div id="explorer-panel" role="tabpanel">'+explorerContent('governance')+'</div></section>'+
+ '<section class="section audience"><div class="section-head"><div><div class="eyebrow">Pessoas e responsabilidades</div><h2>Encontre seu espaço de trabalho</h2></div></div><div class="audience-grid">'+Object.entries(roles).map(([k,v])=>'<button class="audience-card" data-action="role-login" data-role="'+k+'"><span class="role-number">'+roleInfo[k][0]+' / '+esc(modulesForRole[k])+'</span><strong>'+esc(v)+'</strong><span>'+esc(roleInfo[k][1])+' <b aria-hidden="true">↗</b></span></button>').join('')+'</div></section>'+
+ '<section class="section faq" id="perguntas"><div><div class="eyebrow">Dúvidas frequentes</div><h2>Antes de acessar</h2><p>Informações sobre a operação da plataforma.</p></div><div class="faq-list">'+[
+ ['Como os dados são organizados?','Cada empresa possui seu espaço de trabalho. Os registros e as permissões são consultados conforme a organização e o perfil selecionados.'],
+ ['Como acompanhar solicitações de titulares?','O portal recebe solicitações mediante convite da organização e gera protocolo e código de acompanhamento. A equipe responsável acompanha o andamento no módulo Titulares.'],
+ ['É possível revisar acessos e incidentes?','Os módulos de Acessos, Eventos, Alertas e Incidentes concentram as revisões, o histórico e os registros de resposta.'],
+ ['Como funciona a recuperação?','A área de Recuperação permite criar cópias criptografadas, testar a recuperação e restaurar registros selecionados conforme as permissões.'],
+ ['Posso usar dados reais neste ambiente?','Este ambiente utiliza credenciais compartilhadas para homologação. Use apenas dados fictícios até a implantação de identidade individual e a revisão de segurança para produção.']
+ ].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+'</div></section>'+
  '<section class="section"><div class="closing"><div><div class="eyebrow">Acesso à plataforma</div><h2>Conheça os seis perfis de trabalho</h2><p>Explore os recursos disponíveis para cada responsabilidade.</p></div>'+btn('Escolher perfil','login','users','primary')+'</div></section></main>'+footer()+'</div>';
 }
+const explorerData={
+ governance:[['Inventário','Classificação, origem, finalidade e responsáveis.'],['Mapa de dados','Conexões entre sistemas e departamentos.'],['Titulares','Protocolos e andamento das solicitações.']],
+ security:[['Acessos','Permissões, justificativas e vencimentos.'],['Alertas','Triagem e investigação de eventos.'],['Incidentes','Registro de medidas e evidências.']],
+ continuity:[['Recuperação','Cópias criptografadas e testes de recuperação.'],['Continuidade','Planos e exercícios por cenário.'],['Políticas','Revisão e aceite de políticas internas.']]
+};
+function explorerContent(k){
+ return '<div class="explorer-grid">'+explorerData[k].map(([t,d],i)=>'<article><span class="role-number">0'+(i+1)+'</span><h3>'+esc(t)+'</h3><p>'+esc(d)+'</p></article>').join('')+'</div>';
+}
 function login(){
- const resume=!!state.session;
- root.innerHTML=publicHeader()+'<main class="login-layout"><section class="login-intro"><div class="eyebrow">Custevia / Acesso</div><h1>Escolha seu perfil</h1><p>Selecione sua área de atuação para acessar o espaço de trabalho.</p></section><form method="post" id="login-form" class="login-form"><fieldset><legend>Perfis disponíveis</legend><div class="role-grid">'+Object.entries(roles).map(([k,v],i)=>'<label class="role-card"><input type="radio" name="role" value="'+k+'" '+(!i?'checked':'')+' required><span class="role-number">'+roleInfo[k][0]+'</span><strong>'+esc(v)+'</strong><small>'+esc(roleInfo[k][1])+'</small></label>').join('')+'</div></fieldset><div class="login-settings"><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label class="field">Senha de acesso<input name="password" type="password" autocomplete="current-password" value="Custevia@2026" required></label></div>'+(resume?'<label class="resume"><input type="checkbox" name="resume" checked> Manter o espaço atual</label>':'')+'<div class="login-submit"><p id="login-error" role="alert">Use apenas dados fictícios neste ambiente.</p><button class="btn primary" type="submit">'+icon('lock')+' Entrar no painel</button></div></form></main>'+footer();
+ const resume=!!state.session,chosen=state.preferredRole||'platform';state.preferredRole=null;
+ root.innerHTML='<div class="login-page"><header class="public-nav login-nav"><a href="#home" aria-label="Custevia · Início">'+brand()+'</a><a class="btn ghost" href="#home">Voltar ao início</a></header><main class="login-layout"><div class="login-intro"><div class="eyebrow">Acesso à plataforma</div><h1>Escolha seu perfil</h1><p>Selecione sua área de atuação e entre no espaço de trabalho.</p></div><form method="post" id="login-form" class="login-form"><fieldset><legend>Perfil de acesso</legend><div class="role-grid">'+Object.entries(roles).map(([k,v])=>'<label class="role-card"><input type="radio" name="role" value="'+k+'" '+(k===chosen?'checked':'')+' required><span class="role-number">'+roleInfo[k][0]+' / '+esc(modulesForRole[k])+'</span><strong>'+esc(v)+'</strong><small>'+esc(roleInfo[k][1])+'</small></label>').join('')+'</div></fieldset><div class="login-settings"><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label class="field">Senha de acesso<input name="password" type="password" autocomplete="current-password" value="Custevia@2026" required></label><button class="btn primary login-button" type="submit">'+icon('lock')+' Entrar no painel</button></div>'+(resume?'<label class="resume"><input type="checkbox" name="resume" checked> Manter o espaço atual</label>':'')+'<p id="login-error" class="login-message" role="alert">Use apenas dados fictícios neste ambiente.</p></form></main>'+footer()+'</div>';
 }
 function portal(){
  const invite=new URLSearchParams(location.hash.split('?')[1]||'').get('convite')||state.session?.invite||'';
  root.innerHTML='<div class="public-nav"><a href="#home">'+brand()+'</a>'+btn('Início','home','grid','ghost')+'</div><main class="portal-wrap"><div class="page-head"><div><div class="eyebrow">Atendimento de privacidade</div><h2>Portal do titular</h2><p>Abra uma solicitação ou acompanhe seu protocolo.</p></div></div><div class="tabs">'+btn('Nova solicitação','portal-new','plus',state.portalTab!=='track'?'active':'')+btn('Acompanhar','portal-track','history',state.portalTab==='track'?'active':'')+'</div><div class="panel">'+(state.portalTab==='track'?'<form method="post" id="track-form" class="stack"><label class="field">Protocolo<input name="protocol" required></label><label class="field">Código de acompanhamento<input name="token" required></label><button class="btn primary">Consultar protocolo</button></form>':'<form method="post" id="portal-form" class="stack"><label class="field">Código de convite da organização<input name="invite" value="'+esc(invite)+'" required></label><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'" '+(state.session?.org===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="field">Tipo de solicitação<select name="type">'+['Confirmação','Consulta','Correção','Exclusão','Revogação','Portabilidade','Compartilhamento'].map(x=>'<option>'+x+'</option>').join('')+'</select></label><label class="field">Descrição demonstrativa<textarea name="notes" maxlength="2000"></textarea></label><button class="btn primary">Gerar protocolo</button></form>')+'</div><p class="notice">Use apenas informações fictícias. A verificação de identidade é simulada.</p></main>'+footer();
 }
 function shell(){
- const s=state.session,groups={};for(const k of access[s.role]){const g=modules[k].group;(groups[g]??=[]).push(k)}
+ const s=state.session,groups={};for(const k of access[s.role]){const g=modules[k].group||'Continuidade';(groups[g]??=[]).push(k)}
  const nav=(s.role==='platform'?'<button class="side-link '+(state.page==='companies'?'active':'')+'" data-action="navigate" data-page="companies">'+icon('building')+' Empresas</button>':'')+'<button class="side-link '+(state.page==='dashboard'?'active':'')+'" data-action="navigate" data-page="dashboard">'+icon('grid')+' Visão geral</button>'+Object.entries(groups).map(([g,ks])=>'<div class="side-label">'+esc(g)+'</div>'+ks.map(k=>'<button class="side-link '+(state.page===k?'active':'')+'" data-action="navigate" data-page="'+k+'">'+icon(modules[k].icon,18)+esc(modules[k].name)+'</button>').join('')).join('')+'<div class="side-label">Análise</div><button class="side-link '+(state.page==='reports'?'active':'')+'" data-action="navigate" data-page="reports">'+icon('chart')+' Relatórios</button><button class="side-link" data-action="portal">'+icon('inbox')+' Portal do titular</button>';
  root.innerHTML='<div class="shell '+(state.menu?'menu-open':'')+'"><div class="scrim" data-action="menu"></div><aside class="sidebar"><a href="#app/dashboard">'+brand(true)+'</a><nav>'+nav+'</nav></aside><div class="main"><header class="topbar"><button class="iconbtn mobile-menu" data-action="menu" aria-label="Abrir menu">'+icon('menu')+'</button><div class="crumb">Workspace / '+esc(state.page==='dashboard'?'Visão geral':modules[state.page]?.name||(state.page==='companies'?'Empresas':'Relatórios'))+'</div><div class="top-actions">'+(s.role==='platform'?'<select id="org-switch" aria-label="Organização">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'" '+(s.org===k?'selected':'')+'>'+v+'</option>').join('')+'</select>':'<span class="pill neutral">'+icon('building',15)+esc(orgs[s.org])+'</span>')+'<button class="iconbtn" data-action="notifications" aria-label="Notificações">'+icon('bell')+'</button><button class="iconbtn" data-action="account" aria-label="Perfil">'+icon('users')+'</button></div></header><main class="content" id="content"><div class="loading-skeleton" role="status" aria-label="Atualizando indicadores"><div class="skeleton-banner"></div><div class="skeleton-grid"><i></i><i></i><i></i><i></i></div><span class="sr-only">Atualizando dados</span></div></main>'+footer()+'</div></div>';
 }
@@ -265,7 +283,7 @@ async function dashboard(){
 function activity(rs,k){return rs?.length?rs.map((r,i)=>'<div class="activity-row"><img class="activity-photo" src="'+photo(13+i%8)+'" alt="" loading="lazy"><div><strong>'+esc(r.name)+'</strong><p>'+esc(r.department||'Organização')+'</p></div><button class="iconbtn" data-action="navigate" data-page="'+k+'" aria-label="Abrir módulo">'+icon('eye',17)+'</button></div>').join(''):'<p>Sem registros disponíveis.</p>'}
 async function modulePage(k){
  selectedAssets.clear();
- if(k==='audit'){const d=await api('audit');state.records=d.rows.map(r=>({id:r.id,name:r.action,department:r.kind,status:'Registrado',date:new Date(r.at).toLocaleString('pt-BR'),owner:r.actor,description:r.target}));}
+ if(k==='audit'){const d=await api('audit');if(state.page!==k)return;state.records=d.rows.map(r=>({id:r.id,name:r.action,department:modules[r.kind]?.name||r.kind,status:'Registrado',date:new Date(r.at).toLocaleString('pt-BR'),owner:roles[r.actor]||r.actor,description:r.target}));}
  else {const d=await api('records/'+k);if(state.page!==k)return;state.records=d.rows;}
  state.filter=state.pendingFilter?.kind===k?state.pendingFilter.value:'';state.pendingFilter=null;state.status='';state.offset=0;renderModule(k);
 }
@@ -274,15 +292,19 @@ function renderModule(k){
  content('<div class="page-head"><div><div class="eyebrow">'+esc(m.group)+'</div><h1>'+esc(m.name)+'</h1><p>'+fmt(state.records.length)+' registros disponíveis</p></div><div class="actions">'+actions+'</div></div>'+(k==='backup'?'<div class="notice">As cópias são criptografadas e verificadas na recuperação. Exercícios são registrados em Continuidade.</div>':'')+'<div class="toolbar"><label class="search">'+icon('search',19)+'<input id="filter" placeholder="Pesquisar registros" aria-label="Pesquisar registros" value="'+esc(state.filter)+'"></label><select id="status-filter" aria-label="Filtrar status"><option value="">Todos os status</option>'+[...new Set(state.records.map(r=>r.status).filter(Boolean))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select>'+btn('Exportar','export','download')+'</div><div id="module-results"></div>');renderCards(k);
 }
 function cardDescription(r,k){
- const v=r.description||r.purpose||r.reason||r.plan||r.notes||r.type||modules[k].singular;
- return typeof v==='string'&&v.startsWith('{')?modules[k].singular+' · Relatório registrado':v;
+ const v=r.description||r.purpose||r.reason||r.notes||'';
+ if(typeof v!=='string'||v.trim().startsWith('{')||/^Registro fictício de /i.test(v.trim())||v===r.name)return '';
+ return v.trim().replace(/\s+/g,' ');
+}
+function cardMeta(r){
+ return [...new Set([r.department,r.classification,r.severity,r.due||r.expires].filter(Boolean))].slice(0,2);
 }
 const modulePhoto={assets:0,map:11,processing:3,consents:12,requests:13,permissions:4,documents:9,retention:15,events:6,alerts:16,rules:7,incidents:20,credentials:19,backup:1,continuity:18,policies:5,controls:8,members:2,departments:23,plans:10,audit:14};
 function renderCards(k){
  let rs=state.records.filter(r=>(!state.status||r.status===state.status)&&JSON.stringify(r).toLocaleLowerCase().includes(state.filter.toLocaleLowerCase()));
  const total=rs.length;rs=rs.slice(state.offset,state.offset+24);
  const el=document.querySelector('#module-results');if(!el)return;
- el.innerHTML=rs.length?'<div class="record-grid">'+rs.map((r,i)=>'<article class="record visual-record"><div class="record-image"><img src="'+photo(((modulePhoto[k]||0)+i)%24+1)+'" alt="" loading="lazy"></div><div class="record-body"><div class="record-top">'+pill(r.status)+(k==='assets'&&can(k)&&state.session.role!=='employee'?'<input type="checkbox" aria-label="Selecionar ativo" data-asset-check="'+esc(r.id)+'" '+(selectedAssets.has(r.id)?'checked':'')+'>':'')+'</div><h3>'+esc(r.name)+'</h3><p>'+esc(cardDescription(r,k))+'</p><div class="record-meta">'+[r.department,r.classification,r.severity,r.expires].filter(Boolean).map(v=>'<span class="tag">'+esc(v)+'</span>').join('')+'</div><div class="record-bottom"><span class="muted" style="font-size:13px">'+esc(r.owner||'')+'</span>'+btn('Abrir','detail','eye','ghost','data-id="'+esc(r.id)+'"')+'</div></div></article>').join('')+'</div>'+((total>24)?'<div class="actions pagination">'+(state.offset?btn('Anterior','previous','refresh'):'')+'<span class="muted">'+(state.offset+1)+'–'+Math.min(state.offset+24,total)+' de '+total+'</span>'+(total>state.offset+24?btn('Próxima página','more','plus'):'')+'</div>':''):'<div class="empty"><h3>Nenhum registro encontrado</h3><p>Ajuste os filtros ou crie um registro, se autorizado.</p></div>';
+ el.innerHTML=rs.length?'<div class="record-grid">'+rs.map((r,i)=>'<article class="record visual-record"><div class="record-image"><img src="'+photo(((modulePhoto[k]||0)+i)%24+1)+'" alt="" loading="lazy"></div><div class="record-body"><div class="record-top">'+pill(r.status)+(k==='assets'&&can(k)&&state.session.role!=='employee'?'<input type="checkbox" aria-label="Selecionar ativo" data-asset-check="'+esc(r.id)+'" '+(selectedAssets.has(r.id)?'checked':'')+'>':'')+'</div><h3>'+esc(r.name)+'</h3>'+(cardDescription(r,k)?'<p class="card-summary">'+esc(cardDescription(r,k))+'</p>':'')+'<div class="record-meta">'+cardMeta(r).map(v=>'<span class="tag">'+esc(v)+'</span>').join('')+'</div><div class="record-bottom"><span class="muted" style="font-size:13px">'+esc(r.owner||'')+'</span>'+btn('Abrir','detail','eye','ghost','data-id="'+esc(r.id)+'"')+'</div></div></article>').join('')+'</div>'+((total>24)?'<div class="actions pagination">'+(state.offset?btn('Anterior','previous','refresh'):'')+'<span class="muted">'+(state.offset+1)+'–'+Math.min(state.offset+24,total)+' de '+total+'</span>'+(total>state.offset+24?btn('Próxima página','more','plus'):'')+'</div>':''):'<div class="empty"><h3>Nenhum registro encontrado</h3><p>Ajuste os filtros ou crie um registro, se autorizado.</p></div>';
 }
 function formField(f,v='',k=''){
  let opts=f==='status'&&flows[k]?flows[k]:f==='role'?Object.keys(roles):options[f];
@@ -333,7 +355,7 @@ function exportModal(k=state.page){
 }
 async function companiesPage(){
  const r=await api('companies');mergeCompanies(r.companies);state.companies=Object.entries(r.companies).map(([id,name])=>({id,name,plan:r.details.find(x=>x.id===id)?.plan||'Profissional'}));
- content('<div class="page-head"><div><div class="eyebrow">Administração</div><h1>Empresas</h1><p>Organizações isoladas neste espaço.</p></div>'+btn('Nova empresa','company-new','plus','primary')+'</div><div class="record-grid">'+state.companies.map(c=>'<article class="record"><span class="ico">'+icon('building')+'</span><h3>'+esc(c.name)+'</h3><p>Plano '+esc(c.plan)+'</p><div class="record-bottom">'+btn('Editar','company-edit','edit','ghost','data-id="'+esc(c.id)+'"')+'</div></article>').join('')+'</div>');
+ content('<div class="page-head"><div><div class="eyebrow">Administração</div><h1>Empresas</h1><p>Organizações isoladas neste espaço.</p></div>'+btn('Nova empresa','company-new','plus','primary')+'</div><div class="record-grid">'+state.companies.map((c,i)=>'<article class="record visual-record"><div class="record-image"><img src="'+photo(3+i%6)+'" alt="" loading="lazy"></div><div class="record-body"><span class="eyebrow">Empresa</span><h3>'+esc(c.name)+'</h3><p>Plano '+esc(c.plan)+'</p><div class="record-bottom">'+btn('Editar','company-edit','edit','ghost','data-id="'+esc(c.id)+'"')+'</div></div></article>').join('')+'</div>');
 }
 function companyForm(c={}){
  modal(c.id?'Editar empresa':'Nova empresa','<form id="company-form" class="stack"><input type="hidden" name="id" value="'+esc(c.id||'')+'"><label class="field">Nome<input name="name" required value="'+esc(c.name||'')+'"></label><label class="field">Plano<select name="plan">'+['Essencial','Profissional','Corporativo'].map(x=>'<option '+(c.plan===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label><button class="btn primary">Salvar empresa</button></form>');
@@ -343,11 +365,11 @@ async function portalCompanies(invite){
  try{const r=await api('portal-info?invite='+encodeURIComponent(invite));const el=document.querySelector('#portal-form select[name="org"]');if(el)el.innerHTML=Object.entries(r.companies).map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')}catch{}
 }
 function reports(){
- content('<div class="page-head"><div><div class="eyebrow">Análise</div><h1>Relatórios</h1><p>Exporte evidências conforme seu perfil de acesso.</p></div></div><div class="record-grid">'+access[state.session.role].map(k=>'<article class="record"><span class="ico">'+icon(modules[k].icon)+'</span><h3>'+esc(modules[k].name)+'</h3><p>Relatório consolidado dos registros disponíveis.</p><div class="record-bottom">'+btn('Exportar','export-kind','download','ghost','data-kind="'+k+'"')+'</div></article>').join('')+'</div>');
+ content('<div class="page-head"><div><div class="eyebrow">Análise</div><h1>Relatórios</h1><p>Exporte evidências conforme seu perfil de acesso.</p></div></div><div class="record-grid">'+access[state.session.role].map((k,i)=>'<article class="record visual-record"><div class="record-image"><img src="'+photo(i%24+1)+'" alt="" loading="lazy"></div><div class="record-body"><span class="eyebrow">'+esc(modules[k].group||'Continuidade')+'</span><h3>'+esc(modules[k].name)+'</h3><div class="record-bottom">'+btn('Exportar','export-kind','download','ghost','data-kind="'+k+'"')+'</div></div></article>').join('')+'</div>');
 }
 async function refresh(){
  const p=location.hash.slice(1)||'home';
- if(['home','recursos','fluxo','setores'].includes(p)){state.page='home';landing();if(p!=='home')document.getElementById(p)?.scrollIntoView();else window.scrollTo(0,0);return}
+ if(['home','recursos','fluxo','setores','explorador','perguntas'].includes(p)){state.page='home';landing();if(p!=='home')document.getElementById(p)?.scrollIntoView();else window.scrollTo(0,0);return}
  if(p==='login'){state.page='login';login();return}
  if(p.startsWith('portal')){state.page='portal';portal();portalCompanies(document.querySelector('#portal-form [name=invite]')?.value);return}
  if(p.startsWith('app/')){
@@ -373,6 +395,11 @@ document.addEventListener('click',async e=>{
   if(a==='close')close();
   else if(a==='home')go('home');
   else if(a==='login')go('login');
+  else if(a==='role-login'){state.preferredRole=b.dataset.role;go('login')}
+  else if(a==='explore'){
+   document.querySelectorAll('.explorer-tabs [role=tab]').forEach(t=>t.setAttribute('aria-selected',String(t===b)));
+   document.querySelector('#explorer-panel').innerHTML=explorerContent(b.dataset.kind);
+  }
   else if(a==='portal'){state.portalTab='new';go('portal');if(location.hash==='#portal')portal()}
   else if(a==='features')location.hash='#recursos';
   else if(a==='portal-new'||a==='portal-track'){state.portalTab=a==='portal-track'?'track':'new';portal()}
@@ -478,7 +505,14 @@ async function importCSV(file){
   close();await modulePage('assets');tell(done+' registros importados.');
  }catch(e){tell(e.message+' Confira os registros já importados antes de repetir.')}
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')close();
+ const tab=e.target.closest?.('.explorer-tabs [role=tab]');
+ if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+ const tabs=[...document.querySelectorAll('.explorer-tabs [role=tab]')],i=tabs.indexOf(tab);
+ const next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+ e.preventDefault();tabs[next].focus();tabs[next].click();
+});
 async function init(){
  const route=location.hash.slice(1)||'home';
  if(state.token&&route.startsWith('app/')){

@@ -17,3 +17,89 @@ body{background:var(--bg)}.brand{display:inline-flex;align-items:center;line-hei
 @media(max-width:760px){.public-nav{height:auto;min-height:66px;padding:12px 16px;gap:8px;flex-wrap:nowrap}.brand img,.brand.small img{width:139px}.public-nav .btn{font-size:13px;padding:8px 10px;min-height:38px}.hero{grid-template-columns:1fr;padding:30px 18px 20px;gap:22px}.hero h1{font-size:clamp(43px,11vw,68px);margin:14px 0 15px}.hero-caption{margin-top:22px}.hero-media{aspect-ratio:1.8;border-radius:16px}.section{padding:30px 18px}.intro{padding-bottom:0}.process-section{grid-template-columns:1fr;gap:18px}.closing{flex-direction:column;align-items:flex-start}.login-layout{padding:24px 16px}.role-grid{gap:8px}.role-card{padding:12px 10px}.role-card strong{font-size:15px;padding-right:15px}.role-card small{font-size:12px}.login-settings{grid-template-columns:1fr}.sidebar .brand img{width:154px}.record-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.record-body{padding:11px;gap:8px}.record-body h3{font-size:17px}.record-body p{font-size:13px}.record-bottom{flex-wrap:wrap}.dashboard-banner p{max-width:75%}.dashboard-banner .banner-photo{width:35%}.metric{min-height:110px}.activity-photo{width:52px}.sector h3{font-size:15px;padding:12px}}
 @media(max-width:480px){.record-grid{grid-template-columns:1fr}.record-body{padding:16px}.sector-grid{gap:8px}.hero .actions .btn{font-size:14px}.hero-caption{font-size:9px}.login-submit .btn{width:100%}.role-card small{line-height:1.3}.top-actions select{max-width:135px}.metric .spark{width:36px}}
 .loading-skeleton{display:grid;gap:18px}.skeleton-banner,.skeleton-grid i{display:block;border:1px solid #294135;background:linear-gradient(100deg,#142219 20%,#203729 45%,#142219 70%);background-size:220% 100%;animation:shimmer 1.6s ease-in-out infinite;border-radius:18px}.skeleton-banner{height:155px}.skeleton-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.skeleton-grid i{height:130px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@keyframes shimmer{to{background-position:-220% 0}}@media(max-width:760px){.skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}}@media(prefers-reduced-motion:reduce){.skeleton-banner,.skeleton-grid i{animation:none}}
+
+/* Login e conteúdo institucional */
+.login-page{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.login-nav{width:100%;height:66px;min-height:0;padding:10px clamp(18px,4vw,64px)}
+.login-nav .btn{min-height:36px;padding:7px 12px;font-size:14px}
+.login-page .footer{padding:10px clamp(18px,4vw,64px);font-size:12px;line-height:1.3}
+.login-page .login-layout{width:min(1100px,100%);height:100%;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:clamp(12px,2.4vh,25px);padding:clamp(10px,2vh,24px) clamp(18px,4vw,54px);margin:auto}
+.login-intro h1{font-size:clamp(30px,4vw,56px);margin:4px 0 5px;line-height:1.05}
+.login-intro p{font-size:clamp(14px,1.5vw,18px)}
+.login-form legend{margin-bottom:8px;font-size:13px}
+.role-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.role-card{padding:clamp(10px,1.6vh,18px);gap:4px;min-height:0;border-radius:12px}
+.role-card strong{font-size:clamp(15px,1.5vw,20px);padding-right:18px;line-height:1.18}
+.role-card small{font-size:clamp(12px,1.1vw,15px);line-height:1.25}
+.role-card input{top:10px;right:10px;width:16px;height:16px}
+.login-settings{grid-template-columns:1fr 1fr auto;align-items:end;margin-top:clamp(10px,2vh,20px);gap:12px}
+.login-settings .field{font-size:13px;gap:4px}.login-settings input,.login-settings select{height:44px;padding:8px 10px}
+.login-button{height:44px;white-space:nowrap}.login-message{margin-top:8px;font-size:12px;line-height:1.25}
+.resume{margin-top:8px;font-size:13px}
+.explorer,.audience,.faq{border-top:1px solid var(--line)}
+.explorer-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.explorer-tabs button{border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:9px 17px;font-weight:650}
+.explorer-tabs button[aria-selected=true]{background:#17452e;border-color:#43d69a;color:#adf5c9}
+.explorer-grid,.audience-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.explorer-grid article,.audience-card{border:1px solid var(--line);border-radius:15px;background:linear-gradient(135deg,#172b1e,#111b15);padding:20px;text-align:left;min-width:0}
+.explorer-grid h3{margin:8px 0}.audience-card{display:flex;flex-direction:column;gap:7px;cursor:pointer}
+.audience-card:hover,.explorer-tabs button:hover{border-color:var(--green)}
+.audience-card strong{font-size:19px;line-height:1.25}.audience-card>span:last-child{color:var(--muted);font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.faq{display:grid;grid-template-columns:1fr 1.5fr;gap:32px}.faq h2{margin:8px 0}
+.faq-list details{border-bottom:1px solid var(--line);padding:14px 0}.faq-list summary{cursor:pointer;font-weight:650}.faq-list p{margin:9px 0 0;font-size:15px}
+.navlinks{gap:clamp(10px,1.5vw,24px)}
+/* Cartões compartilhados entre módulos e relatórios */
+.sidebar>a{display:block}.sidebar .brand img{width:158px;height:auto;object-fit:contain}
+.visual-record{display:flex;flex-direction:column;min-width:0}
+.record-image{aspect-ratio:508/252;flex:none}
+.record-body{gap:9px;padding:15px 16px;min-height:142px}
+.record-body h3,.record-body .card-summary,.record-bottom .muted{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.record-body h3{-webkit-line-clamp:2;font-size:clamp(17px,1.5vw,21px);line-height:1.2}
+.record-body .card-summary{-webkit-line-clamp:2;font-size:14px;line-height:1.4}
+.record-meta{gap:5px;min-width:0}.record-meta:empty{display:none}
+.record-meta .tag{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.record-bottom{min-width:0;gap:8px}.record-bottom .muted{-webkit-line-clamp:1;white-space:normal;flex:1;font-size:12px!important}
+.record-bottom .btn{flex:none;min-height:36px}.record-top input{width:18px;height:18px;accent-color:#008856}
+.record-body .pill{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.details .detail strong{white-space:pre-wrap;overflow-wrap:anywhere}.activity-row>div{min-width:0}.activity-row strong,.activity-row p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){
+ .login-nav{height:52px;padding:7px 14px}.login-nav .brand img{width:130px}
+ .login-nav .btn{font-size:12px;min-height:32px;padding:5px 8px}
+ .login-page .footer{font-size:10px;padding:7px 14px;gap:4px}
+ .login-page .login-layout{padding:10px 14px;gap:12px}
+ .login-intro h1{font-size:clamp(25px,7vw,36px);margin:3px 0}
+ .login-intro p{font-size:13px;line-height:1.3}
+ .role-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .role-card{padding:9px 10px;gap:3px;border-radius:10px}
+ .role-card strong{font-size:14px;line-height:1.15;padding-right:12px}
+ .role-card small{font-size:11px;line-height:1.2}
+ .role-card .role-number{font-size:9px;letter-spacing:.05em}
+ .role-card input{width:13px;height:13px;top:7px;right:6px;margin:0}
+ .login-settings{grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+ .login-settings .field{font-size:11px;gap:2px}
+ .login-settings input,.login-settings select{height:36px;padding:5px 7px;font-size:14px;width:100%}
+ .login-button{grid-column:1/-1;height:38px;min-height:38px;width:100%;padding:6px 10px;font-size:14px}
+ .login-message{font-size:11px;margin-top:5px}
+ .explorer-grid,.audience-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .explorer-grid article,.audience-card{padding:12px}.audience-card strong{font-size:15px}
+ .faq{grid-template-columns:1fr;gap:8px}
+ .record-body{padding:11px;min-height:0}.record-body h3{font-size:17px}
+}
+@media(max-width:760px) and (max-height:650px){
+ .login-nav{height:45px}.login-page .login-layout{gap:7px;padding:5px 12px}
+ .login-intro p{display:none}.login-intro h1{font-size:25px}
+ .login-form legend{margin-bottom:4px}.role-card{padding:7px 8px;gap:2px}
+ .role-card small{display:none}.role-card strong{font-size:14px}
+ .login-settings{margin-top:7px;gap:5px}.login-message{margin-top:3px}
+ .login-page .footer{padding:5px 12px}
+}
+@media(min-width:761px) and (max-height:620px){
+ .login-nav{height:48px}.login-page .login-layout{gap:8px;padding-block:6px}
+ .login-intro h1{font-size:30px}.login-intro p{font-size:14px}
+ .role-card{padding:8px 12px}.role-card small{font-size:12px}
+ .login-settings{margin-top:7px}.login-page .footer{padding-block:6px}
+}
+/* Em zoom elevado ou telas excepcionalmente baixas, preservar acesso aos controles */
+@media(max-height:440px),(max-width:290px){
+ .login-page{height:auto;min-height:100dvh;overflow:visible;grid-template-rows:auto 1fr auto}
+}
