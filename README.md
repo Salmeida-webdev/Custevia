@@ -22,6 +22,7 @@ Selecione o perfil e a organização na tela de acesso. A senha pública da demo
 Requer Node.js 24.
 
 ```sh
+npm run build
 npm test
 npm run check
 npm run dev
@@ -31,10 +32,14 @@ A prévia local usa SQLite em memória para emular D1 e abre em http://127.0.0.1
 
 ## Operação
 
-O esquema está em `worker/schema.sql`. A configuração de exemplo do Worker está em `worker/wrangler.example.jsonc`. A publicação do frontend requer atualizar a URL da API em `dist/app.js` e permitir a origem correspondente no CORS do Worker. A API deve receber os bindings DB e BACKUP_KEY.
+O esquema está em `worker/schema.sql`. A configuração de exemplo do Worker está em `worker/wrangler.example.jsonc`. A publicação do frontend requer atualizar a URL da API em `dist/app-v7.js` e permitir a origem correspondente no CORS do Worker. A API deve receber os bindings DB e BACKUP_KEY.
 
 O cron do Worker usa a expressão `0 * * * *`. Os agendamentos ficam desativados até serem habilitados no painel de Recuperação.
 
 Os testes cobrem autenticação demonstrativa, isolamento, permissões, portal, criação e recuperação de cópias, descarte e operações em lote. Os registros não representam pessoas reais. O login público por perfil e senha compartilhada é exclusivo da demonstração. Para produção com dados reais, implementar identidade individual, autenticação forte, gestão de segredos e revisão independente de segurança e privacidade. Os indicadores não certificam conformidade jurídica.
 
 Desenvolvido por LMX Soluções Digitais/Segundo Almeida.
+
+## Interface
+
+A marca é aplicada em PNG transparente. Os cartões usam 24 fotografias editoriais otimizadas em WebP com proporção fixa. A entrada renderiza os perfis localmente, com tempo máximo para requisições e cache de leitura por sessão. Execute `npm run build` após alterar os arquivos de interface.

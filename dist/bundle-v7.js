@@ -185,7 +185,20 @@ const footer=()=>'<footer class="footer"><span>Desenvolvido por LMX Soluções D
 const btn=(label,act,ico='',cls='',extra='')=>'<button type="button" class="btn '+cls+'" data-action="'+act+'" '+extra+'>'+(ico?icon(ico,18):'')+esc(label)+'</button>';
 const pill=v=>'<span class="pill '+(/Crítica|Restrito|Revogado|Descartado/.test(v)?'bad':/Pendente|análise|Novo|Recebida|Alta|Solicitado/.test(v)?'warn':'')+'"><i class="dot"></i>'+esc(v||'Sem status')+'</span>';
 let timer;function tell(s){toast.textContent=s;clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',4000)}
+const responseCache=new Map(),inflight=new Map();let cacheGeneration=0;
 async function api(path,method='GET',body){
+ const cacheable=method==='GET'&&(path==='dashboard'||/^records\/[a-z]+$/.test(path));
+ const generation=cacheGeneration,key=state.token+'|'+path,entry=responseCache.get(key);
+ if(cacheable&&entry&&Date.now()-entry.at<30000)return entry.data;
+ if(cacheable&&inflight.has(key))return inflight.get(key);
+ const task=requestAPI(path,method,body).then(data=>{
+  if(method!=='GET'){cacheGeneration++;responseCache.clear();inflight.clear()}
+  if(cacheable&&generation===cacheGeneration&&key.startsWith(state.token+'|')){if(responseCache.size>=12)responseCache.delete(responseCache.keys().next().value);responseCache.set(key,{at:Date.now(),data})}
+  return data;
+ }).finally(()=>{if(inflight.get(key)===task)inflight.delete(key)});
+ if(cacheable)inflight.set(key,task);return task;
+}
+async function requestAPI(path,method='GET',body){
  const r=await fetch(API+'/'+path,{method,signal:AbortSignal.timeout(path==='login'?20000:12000),headers:{...(state.token?{Authorization:'Bearer '+state.token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
  let data;try{data=await r.json()}catch{throw Error('Resposta inválida da API.')}
  if(!r.ok){if(r.status===401&&state.session){state.token='';state.session=null;sessionStorage.removeItem('custevia-token');location.hash='#login'}throw Error(data.error||'Falha na operação.')}return data;
@@ -234,7 +247,7 @@ function portal(){
 function shell(){
  const s=state.session,groups={};for(const k of access[s.role]){const g=modules[k].group;(groups[g]??=[]).push(k)}
  const nav=(s.role==='platform'?'<button class="side-link '+(state.page==='companies'?'active':'')+'" data-action="navigate" data-page="companies">'+icon('building')+' Empresas</button>':'')+'<button class="side-link '+(state.page==='dashboard'?'active':'')+'" data-action="navigate" data-page="dashboard">'+icon('grid')+' Visão geral</button>'+Object.entries(groups).map(([g,ks])=>'<div class="side-label">'+esc(g)+'</div>'+ks.map(k=>'<button class="side-link '+(state.page===k?'active':'')+'" data-action="navigate" data-page="'+k+'">'+icon(modules[k].icon,18)+esc(modules[k].name)+'</button>').join('')).join('')+'<div class="side-label">Análise</div><button class="side-link '+(state.page==='reports'?'active':'')+'" data-action="navigate" data-page="reports">'+icon('chart')+' Relatórios</button><button class="side-link" data-action="portal">'+icon('inbox')+' Portal do titular</button>';
- root.innerHTML='<div class="shell '+(state.menu?'menu-open':'')+'"><div class="scrim" data-action="menu"></div><aside class="sidebar"><a href="#app/dashboard">'+brand(true)+'</a><nav>'+nav+'</nav></aside><div class="main"><header class="topbar"><button class="iconbtn mobile-menu" data-action="menu" aria-label="Abrir menu">'+icon('menu')+'</button><div class="crumb">Workspace / '+esc(state.page==='dashboard'?'Visão geral':modules[state.page]?.name||(state.page==='companies'?'Empresas':'Relatórios'))+'</div><div class="top-actions">'+(s.role==='platform'?'<select id="org-switch" aria-label="Organização">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'" '+(s.org===k?'selected':'')+'>'+v+'</option>').join('')+'</select>':'<span class="pill neutral">'+icon('building',15)+esc(orgs[s.org])+'</span>')+'<button class="iconbtn" data-action="notifications" aria-label="Notificações">'+icon('bell')+'</button><button class="iconbtn" data-action="account" aria-label="Perfil">'+icon('users')+'</button></div></header><main class="content" id="content"><div class="loading">Carregando dados…</div></main>'+footer()+'</div></div>';
+ root.innerHTML='<div class="shell '+(state.menu?'menu-open':'')+'"><div class="scrim" data-action="menu"></div><aside class="sidebar"><a href="#app/dashboard">'+brand(true)+'</a><nav>'+nav+'</nav></aside><div class="main"><header class="topbar"><button class="iconbtn mobile-menu" data-action="menu" aria-label="Abrir menu">'+icon('menu')+'</button><div class="crumb">Workspace / '+esc(state.page==='dashboard'?'Visão geral':modules[state.page]?.name||(state.page==='companies'?'Empresas':'Relatórios'))+'</div><div class="top-actions">'+(s.role==='platform'?'<select id="org-switch" aria-label="Organização">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'" '+(s.org===k?'selected':'')+'>'+v+'</option>').join('')+'</select>':'<span class="pill neutral">'+icon('building',15)+esc(orgs[s.org])+'</span>')+'<button class="iconbtn" data-action="notifications" aria-label="Notificações">'+icon('bell')+'</button><button class="iconbtn" data-action="account" aria-label="Perfil">'+icon('users')+'</button></div></header><main class="content" id="content"><div class="loading-skeleton" role="status" aria-label="Atualizando indicadores"><div class="skeleton-banner"></div><div class="skeleton-grid"><i></i><i></i><i></i><i></i></div><span class="sr-only">Atualizando dados</span></div></main>'+footer()+'</div></div>';
 }
 function content(html){const el=document.querySelector('#content');if(el)el.innerHTML=html}
 function miniRing(n,total){
@@ -242,7 +255,7 @@ function miniRing(n,total){
  return '<svg class="spark" viewBox="0 0 50 36" aria-hidden="true"><circle cx="32" cy="18" r="13" fill="none" stroke="#34483b" stroke-width="4"/><circle cx="32" cy="18" r="13" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+(p*.817)+' 81.7" transform="rotate(-90 32 18)"/></svg>';
 }
 async function dashboard(){
- const d=await api('dashboard');state.dashboard=d;const s=state.session;
+ const d=await api('dashboard');if(state.page!=='dashboard'||!state.session)return;state.dashboard=d;const s=state.session;
  const metrics=[['assets','Ativos classificados',d.counts.assets,'layers'],['requests','Solicitações pendentes',d.pendingRequests,'inbox'],['incidents','Incidentes em aberto',d.openIncidents,'alert'],['alerts','Alertas novos',d.alerts,'bell']].filter(([k])=>k in d.counts);
  const risk=Object.entries(d.risk||{}),total=risk.reduce((a,[,v])=>a+v,0)||1,colors={'Baixa':'#50ce93','Média':'#e3b165','Alta':'#e88a57','Crítica':'#ec736b'};
  let pos=0;const gradient=risk.map(([k,v])=>{let start=pos;pos+=100*v/total;return (colors[k]||'#72b9a5')+' '+start+'% '+pos+'%'}).join(',');
@@ -253,7 +266,7 @@ function activity(rs,k){return rs?.length?rs.map((r,i)=>'<div class="activity-ro
 async function modulePage(k){
  selectedAssets.clear();
  if(k==='audit'){const d=await api('audit');state.records=d.rows.map(r=>({id:r.id,name:r.action,department:r.kind,status:'Registrado',date:new Date(r.at).toLocaleString('pt-BR'),owner:r.actor,description:r.target}));}
- else {const d=await api('records/'+k);state.records=d.rows;}
+ else {const d=await api('records/'+k);if(state.page!==k)return;state.records=d.rows;}
  state.filter=state.pendingFilter?.kind===k?state.pendingFilter.value:'';state.pendingFilter=null;state.status='';state.offset=0;renderModule(k);
 }
 function renderModule(k){
@@ -366,7 +379,7 @@ document.addEventListener('click',async e=>{
   else if(a==='navigate')go('app/'+b.dataset.page);
   else if(a==='filter-nav'){state.pendingFilter={kind:b.dataset.page,value:b.dataset.filter};go('app/'+b.dataset.page)}
   else if(a==='menu'){state.menu=!state.menu;document.querySelector('.shell')?.classList.toggle('menu-open',state.menu)}
-  else if(a==='refresh')await refresh();
+  else if(a==='refresh'){responseCache.clear();await refresh();}
   else if(a==='more'){state.offset+=24;renderCards(k);document.querySelector('#module-results')?.scrollIntoView()}
   else if(a==='previous'){state.offset=Math.max(0,state.offset-24);renderCards(k);document.querySelector('#module-results')?.scrollIntoView()}
   else if(a==='create')editor(k);
@@ -427,7 +440,7 @@ document.addEventListener('submit',async e=>{
   if(f.getAttribute('id')==='login-form'){
    if(data.resume&&state.token)data.resume=state.token;else delete data.resume;
    const error=document.querySelector('#login-error');if(error)error.textContent='Conectando ao painel…';
-   const r=await api('login','POST',data);state.token=r.token;sessionStorage.setItem('custevia-token',r.token);state.session={role:r.role,org:r.org,invite:r.invite,companies:r.companies};mergeCompanies(r.companies);go('app/dashboard');
+   const r=await api('login','POST',data);state.token=r.token;sessionStorage.setItem('custevia-token',r.token);state.session={role:r.role,org:r.org,invite:r.invite,companies:r.companies};mergeCompanies(r.companies);api('dashboard').catch(()=>{});go('app/dashboard');
   }else if(f.getAttribute('id')==='record-form'){
    const k=f.dataset.kind,id=f.dataset.id;if(id&&k==='map'){data.x=state.selected?.x;data.y=state.selected?.y}await api('records/'+k+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',data);close();await modulePage(k);tell('Registro salvo.');
   }else if(f.getAttribute('id')==='portal-form'){
