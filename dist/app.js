@@ -6,6 +6,8 @@ const root=document.querySelector('#app'),overlay=document.querySelector('#overl
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const state={token:sessionStorage.getItem('custevia-token')||'',session:null,page:'home',records:[],filter:'',status:'',offset:0,selected:null,menu:false,dashboard:null};
 const selectedAssets=new Set();
+const baseOrgs={...orgs};
+const mergeCompanies=c=>{for(const k of Object.keys(orgs))delete orgs[k];Object.assign(orgs,baseOrgs,c||{})};
 const access={
  platform:Object.keys(modules),admin:Object.keys(modules).filter(k=>k!=='plans'),
  dpo:['assets','map','processing','consents','requests','permissions','documents','retention','incidents','policies','controls','audit','departments','continuity'],
@@ -45,8 +47,8 @@ function portal(){
 }
 function shell(){
  const s=state.session,groups={};for(const k of access[s.role]){const g=modules[k].group;(groups[g]??=[]).push(k)}
- const nav='<button class="side-link '+(state.page==='dashboard'?'active':'')+'" data-action="navigate" data-page="dashboard">'+icon('grid')+' Visão geral</button>'+Object.entries(groups).map(([g,ks])=>'<div class="side-label">'+esc(g)+'</div>'+ks.map(k=>'<button class="side-link '+(state.page===k?'active':'')+'" data-action="navigate" data-page="'+k+'">'+icon(modules[k].icon,18)+esc(modules[k].name)+'</button>').join('')).join('')+'<div class="side-label">Análise</div><button class="side-link '+(state.page==='reports'?'active':'')+'" data-action="navigate" data-page="reports">'+icon('chart')+' Relatórios</button><button class="side-link" data-action="portal">'+icon('inbox')+' Portal do titular</button>';
- root.innerHTML='<div class="shell '+(state.menu?'menu-open':'')+'"><div class="scrim" data-action="menu"></div><aside class="sidebar"><a href="#app/dashboard">'+brand(true)+'</a><nav>'+nav+'</nav></aside><div class="main"><header class="topbar"><button class="iconbtn mobile-menu" data-action="menu" aria-label="Abrir menu">'+icon('menu')+'</button><div class="crumb">Workspace / '+esc(state.page==='dashboard'?'Visão geral':modules[state.page]?.name||'Relatórios')+'</div><div class="top-actions">'+(s.role==='platform'?'<select id="org-switch" aria-label="Organização">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'" '+(s.org===k?'selected':'')+'>'+v+'</option>').join('')+'</select>':'<span class="pill neutral">'+icon('building',15)+esc(orgs[s.org])+'</span>')+'<button class="iconbtn" data-action="notifications" aria-label="Notificações">'+icon('bell')+'</button><button class="iconbtn" data-action="account" aria-label="Perfil">'+icon('users')+'</button></div></header><main class="content" id="content"><div class="loading">Carregando dados…</div></main>'+footer()+'</div></div>';
+ const nav=(s.role==='platform'?'<button class="side-link '+(state.page==='companies'?'active':'')+'" data-action="navigate" data-page="companies">'+icon('building')+' Empresas</button>':'')+'<button class="side-link '+(state.page==='dashboard'?'active':'')+'" data-action="navigate" data-page="dashboard">'+icon('grid')+' Visão geral</button>'+Object.entries(groups).map(([g,ks])=>'<div class="side-label">'+esc(g)+'</div>'+ks.map(k=>'<button class="side-link '+(state.page===k?'active':'')+'" data-action="navigate" data-page="'+k+'">'+icon(modules[k].icon,18)+esc(modules[k].name)+'</button>').join('')).join('')+'<div class="side-label">Análise</div><button class="side-link '+(state.page==='reports'?'active':'')+'" data-action="navigate" data-page="reports">'+icon('chart')+' Relatórios</button><button class="side-link" data-action="portal">'+icon('inbox')+' Portal do titular</button>';
+ root.innerHTML='<div class="shell '+(state.menu?'menu-open':'')+'"><div class="scrim" data-action="menu"></div><aside class="sidebar"><a href="#app/dashboard">'+brand(true)+'</a><nav>'+nav+'</nav></aside><div class="main"><header class="topbar"><button class="iconbtn mobile-menu" data-action="menu" aria-label="Abrir menu">'+icon('menu')+'</button><div class="crumb">Workspace / '+esc(state.page==='dashboard'?'Visão geral':modules[state.page]?.name||(state.page==='companies'?'Empresas':'Relatórios'))+'</div><div class="top-actions">'+(s.role==='platform'?'<select id="org-switch" aria-label="Organização">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'" '+(s.org===k?'selected':'')+'>'+v+'</option>').join('')+'</select>':'<span class="pill neutral">'+icon('building',15)+esc(orgs[s.org])+'</span>')+'<button class="iconbtn" data-action="notifications" aria-label="Notificações">'+icon('bell')+'</button><button class="iconbtn" data-action="account" aria-label="Perfil">'+icon('users')+'</button></div></header><main class="content" id="content"><div class="loading">Carregando dados…</div></main>'+footer()+'</div></div>';
 }
 function content(html){const el=document.querySelector('#content');if(el)el.innerHTML=html}
 function miniRing(n,total){
@@ -69,7 +71,7 @@ async function modulePage(k){
  state.filter=state.pendingFilter?.kind===k?state.pendingFilter.value:'';state.pendingFilter=null;state.status='';state.offset=0;renderModule(k);
 }
 function renderModule(k){
- const m=modules[k],actions=(can(k)&&k!=='audit'?btn('Novo registro','create','plus','primary'):'')+(k==='assets'&&can(k)?btn('Importar CSV','import','download')+(state.session.role!=='employee'?btn('Editar em lote','bulk','edit'):''):'')+(k==='retention'&&['platform','admin','dpo'].includes(state.session.role)?btn('Verificar vencimentos','retention-check','clock'):'')+(['alerts','events'].includes(k)&&can('alerts')?btn('Simular evento','simulate','activity'):'')+(k==='backup'&&can(k)?btn('Criar backup','backup-create','database','primary')+btn('Cópias e exercícios','backup-list','history'):'')+(k==='permissions'?btn('Consultar acessos','access-view','key'):'')+(k==='map'?btn('Mapa visual','map-view','network'):'');
+ const m=modules[k],actions=(can(k)&&k!=='audit'?btn('Novo registro','create','plus','primary'):'')+(k==='assets'&&can(k)?btn('Importar CSV','import','download')+(state.session.role!=='employee'?btn('Editar em lote','bulk','edit'):''):'')+(k==='retention'&&['platform','admin','dpo'].includes(state.session.role)?btn('Verificar vencimentos','retention-check','clock'):'')+(['alerts','events'].includes(k)&&can('alerts')?btn('Simular evento','simulate','activity'):'')+(k==='backup'&&can(k)?btn('Criar backup','backup-create','database','primary')+btn('Cópias e exercícios','backup-list','history')+btn('Agendamento','schedule','clock'):'')+(k==='permissions'?btn('Consultar acessos','access-view','key'):'')+(k==='map'?btn('Mapa visual','map-view','network'):'');
  content('<div class="page-head"><div><div class="eyebrow">'+esc(m.group)+'</div><h1>'+esc(m.name)+'</h1><p>'+fmt(state.records.length)+' registros disponíveis</p></div><div class="actions">'+actions+'</div></div>'+(k==='backup'?'<div class="notice">As cópias são criptografadas e verificadas na recuperação. Exercícios são registrados em Continuidade.</div>':'')+'<div class="toolbar"><label class="search">'+icon('search',19)+'<input id="filter" placeholder="Pesquisar registros" aria-label="Pesquisar registros" value="'+esc(state.filter)+'"></label><select id="status-filter" aria-label="Filtrar status"><option value="">Todos os status</option>'+[...new Set(state.records.map(r=>r.status).filter(Boolean))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select>'+btn('Exportar','export','download')+'</div><div id="module-results"></div>');renderCards(k);
 }
 function renderCards(k){
@@ -124,6 +126,17 @@ function accessView(){
 function exportModal(k=state.page){
  modal('Exportar relatório','<form id="export-form" class="stack"><label class="field">Módulo<select name="kind">'+access[state.session.role].map(x=>'<option value="'+x+'" '+(x===k?'selected':'')+'>'+esc(modules[x].name)+'</option>').join('')+'</select></label><label class="field">Formato<select name="format"><option value="pdf">PDF</option><option value="xlsx">Excel</option><option value="csv">CSV</option></select></label><button class="btn primary">Baixar relatório</button></form>');
 }
+async function companiesPage(){
+ const r=await api('companies');mergeCompanies(r.companies);state.companies=Object.entries(r.companies).map(([id,name])=>({id,name,plan:r.details.find(x=>x.id===id)?.plan||'Profissional'}));
+ content('<div class="page-head"><div><div class="eyebrow">Administração</div><h1>Empresas</h1><p>Organizações isoladas neste espaço.</p></div>'+btn('Nova empresa','company-new','plus','primary')+'</div><div class="record-grid">'+state.companies.map(c=>'<article class="record"><span class="ico">'+icon('building')+'</span><h3>'+esc(c.name)+'</h3><p>Plano '+esc(c.plan)+'</p><div class="record-bottom">'+btn('Editar','company-edit','edit','ghost','data-id="'+esc(c.id)+'"')+'</div></article>').join('')+'</div>');
+}
+function companyForm(c={}){
+ modal(c.id?'Editar empresa':'Nova empresa','<form id="company-form" class="stack"><input type="hidden" name="id" value="'+esc(c.id||'')+'"><label class="field">Nome<input name="name" required value="'+esc(c.name||'')+'"></label><label class="field">Plano<select name="plan">'+['Essencial','Profissional','Corporativo'].map(x=>'<option '+(c.plan===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label><button class="btn primary">Salvar empresa</button></form>');
+}
+async function portalCompanies(invite){
+ if(!invite)return;
+ try{const r=await api('portal-info?invite='+encodeURIComponent(invite));const el=document.querySelector('#portal-form select[name="org"]');if(el)el.innerHTML=Object.entries(r.companies).map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')}catch{}
+}
 function reports(){
  content('<div class="page-head"><div><div class="eyebrow">Análise</div><h1>Relatórios</h1><p>Exporte evidências conforme seu perfil de acesso.</p></div></div><div class="record-grid">'+access[state.session.role].map(k=>'<article class="record"><span class="ico">'+icon(modules[k].icon)+'</span><h3>'+esc(modules[k].name)+'</h3><p>Relatório consolidado dos registros disponíveis.</p><div class="record-bottom">'+btn('Exportar','export-kind','download','ghost','data-kind="'+k+'"')+'</div></article>').join('')+'</div>');
 }
@@ -131,12 +144,12 @@ async function refresh(){
  const p=location.hash.slice(1)||'home';
  if(p==='home'||p==='recursos'){state.page='home';landing();if(p==='recursos')document.querySelector('#recursos')?.scrollIntoView();return}
  if(p==='login'){state.page='login';login();return}
- if(p.startsWith('portal')){state.page='portal';portal();return}
+ if(p.startsWith('portal')){state.page='portal';portal();portalCompanies(document.querySelector('#portal-form [name=invite]')?.value);return}
  if(p.startsWith('app/')){
   if(!state.session){go('login');return}
-  let k=p.split('/')[1]||'dashboard';if(!['dashboard','reports',...access[state.session.role]].includes(k))k='dashboard';
+  let k=p.split('/')[1]||'dashboard';if(!['dashboard','reports',...(state.session.role==='platform'?['companies']:[]),...access[state.session.role]].includes(k))k='dashboard';
   state.page=k;state.menu=false;shell();
-  try{if(k==='dashboard')await dashboard();else if(k==='reports')reports();else await modulePage(k)}catch(e){content('<div class="notice">'+esc(e.message)+'</div>'+btn('Tentar novamente','refresh','refresh'))}
+  try{if(k==='dashboard')await dashboard();else if(k==='reports')reports();else if(k==='companies')await companiesPage();else await modulePage(k)}catch(e){content('<div class="notice">'+esc(e.message)+'</div>'+btn('Tentar novamente','refresh','refresh'))}
   return
  }
 }
@@ -147,6 +160,7 @@ document.addEventListener('change',async e=>{
  if(e.target.id==='status-filter'){state.status=e.target.value;state.offset=0;renderCards(state.page)}
  if(e.target.id==='org-switch'){try{await api('switch','POST',{org:e.target.value});state.session.org=e.target.value;await refresh();tell('Organização alterada.')}catch(err){tell(err.message)}}
  if(e.target.id==='csv-file')await importCSV(e.target.files[0]);
+ if(e.target.name==='invite')await portalCompanies(e.target.value);
 });
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,k=state.page;
@@ -178,6 +192,11 @@ document.addEventListener('click',async e=>{
   else if(a==='simulate'){await api('simulate','POST',{});tell('Evento e alerta sintéticos criados.');await refresh()}
   else if(a==='backup-create'){const d=await api('backup','POST',{action:'create'});tell('Backup criptografado criado.');await backupModal(d.id);await modulePage('backup')}
   else if(a==='backup-list')await backupModal();
+  else if(a==='schedule'){
+   const j=await api('schedule');modal('Agendamento de backups','<form id="schedule-form" class="stack"><label class="field">Situação<select name="enabled"><option value="0" '+(!j.enabled?'selected':'')+'>Desativado</option><option value="1" '+(j.enabled?'selected':'')+'>Ativado</option></select></label><label class="field">Intervalo<select name="interval_hours"><option value="24" '+(j.interval_hours===24?'selected':'')+'>Diário</option><option value="168" '+(j.interval_hours===168?'selected':'')+'>Semanal</option></select></label><p class="muted">Última execução '+(j.last?new Date(j.last).toLocaleString('pt-BR'):'ainda não realizada')+'</p><button class="btn primary">Salvar agendamento</button></form>');
+  }
+  else if(a==='company-new')companyForm();
+  else if(a==='company-edit')companyForm(state.companies?.find(c=>c.id===b.dataset.id));
   else if(a==='restore-select'){
    const index=await api('backup-index','POST',{id:b.dataset.id});state.restoreIndex=index;
    modal('Restauração seletiva','<form id="restore-form" class="stack" data-backup="'+esc(b.dataset.id)+'"><label class="field">Módulo<select name="kind" id="restore-kind">'+Object.keys(index).map(k=>'<option value="'+k+'">'+esc(modules[k].name)+'</option>').join('')+'</select></label><label class="field">Registro<select name="recordId" id="restore-record"></select></label><p class="notice">A restauração substitui o registro selecionado. Documentos descartados permanecem bloqueados.</p><button class="btn primary">Restaurar selecionado</button></form>');
@@ -205,12 +224,12 @@ function restoreOptions(){
 }
 document.addEventListener('change',e=>{if(e.target.id==='restore-kind')restoreOptions()});
 document.addEventListener('submit',async e=>{
- const f=e.target;if(!['login-form','record-form','portal-form','track-form','connect-form','access-form','export-form','restore-form','bulk-form'].includes(f.id))return;e.preventDefault();
+ const f=e.target;if(!['login-form','record-form','portal-form','track-form','connect-form','access-form','export-form','restore-form','bulk-form','schedule-form','company-form'].includes(f.id))return;e.preventDefault();
  const data=Object.fromEntries(new FormData(f));const submit=f.querySelector('[type=submit],button:not([type])');if(submit)submit.disabled=true;
  try{
   if(f.id==='login-form'){
    if(data.resume&&state.token)data.resume=state.token;else delete data.resume;
-   const r=await api('login','POST',data);state.token=r.token;sessionStorage.setItem('custevia-token',r.token);state.session={role:r.role,org:r.org,invite:r.invite};go('app/dashboard');
+   const r=await api('login','POST',data);state.token=r.token;sessionStorage.setItem('custevia-token',r.token);state.session={role:r.role,org:r.org,invite:r.invite,companies:r.companies};mergeCompanies(r.companies);go('app/dashboard');
   }else if(f.id==='record-form'){
    const k=f.dataset.kind,id=f.dataset.id;if(id&&k==='map'){data.x=state.selected?.x;data.y=state.selected?.y}await api('records/'+k+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',data);close();await modulePage(k);tell('Registro salvo.');
   }else if(f.id==='portal-form'){
@@ -222,6 +241,10 @@ document.addEventListener('submit',async e=>{
    const r=state.records.find(x=>x.id===data.source);await api('records/map/'+encodeURIComponent(r.id),'PUT',{...r,links:[...new Set([...(r.links||'').split(',').filter(Boolean),data.target])].join(',')});close();await modulePage('map');mapView();tell('Conexão salva.');
   }else if(f.id==='access-form'){
    const q=data.q.toLowerCase(),rs=state.records.filter(r=>[r.subject,r.document].some(v=>String(v||'').toLowerCase().includes(q)));overlay.querySelector('#access-results').innerHTML='<div class="stack" style="margin-top:12px">'+rs.slice(0,50).map(r=>'<div class="detail"><strong>'+esc(r.subject)+'</strong><span>'+esc(r.document)+' · '+esc(r.reason)+'</span>'+pill(r.status)+'</div>').join('')+'</div>';
+  }else if(f.id==='schedule-form'){
+   await api('schedule','POST',{enabled:data.enabled==='1',interval_hours:Number(data.interval_hours)});close();tell('Agendamento salvo.');
+  }else if(f.id==='company-form'){
+   await api('companies',data.id?'PUT':'POST',data);close();await companiesPage();tell('Empresa salva.');
   }else if(f.id==='bulk-form'){
    const rows=state.records.filter(r=>selectedAssets.has(r.id)).map(r=>({...r,[data.field]:data.value}));
    const result=await api('bulk-assets','POST',{rows});close();await modulePage('assets');tell(result.count+' ativos atualizados.');
@@ -244,7 +267,7 @@ async function importCSV(file){
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 async function init(){
- if(state.token){try{state.session=await api('session')}catch{state.token='';sessionStorage.removeItem('custevia-token')}}
+ if(state.token){try{state.session=await api('session');mergeCompanies(state.session.companies)}catch{state.token='';sessionStorage.removeItem('custevia-token')}}
  await refresh();
 }
 init().catch(e=>tell(e.message));

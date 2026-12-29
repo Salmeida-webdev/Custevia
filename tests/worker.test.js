@@ -60,3 +60,22 @@ test('retenção, descarte irreversível e recuperação seletiva',async()=>{
   assert.equal(bs,200);assert.equal(bulk.count,2);
  }finally{DB.close()}
 });
+test('empresas e agendamento restritos ao espaço',async()=>{
+ const DB=makeDB(),env={DB,BACKUP_KEY:'ab'.repeat(32)};
+ const call=async(path,body,token,method='POST')=>{
+  const r=await worker.fetch(new Request('https://api.test/api/'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(method==='GET'?{}:{body:JSON.stringify(body)})}),env);
+  return [r.status,await r.json()];
+ };
+ try{
+  const [,a]=await call('login',{role:'platform',org:'1',password:'Custevia@2026'});
+  const [,b]=await call('login',{role:'admin',org:'1',password:'Custevia@2026'});
+  const [cs,c]=await call('companies',{name:'Empresa nova',plan:'Essencial'},a.token);assert.equal(cs,200);
+  assert.equal((await call('switch',{org:c.id},b.token))[0],403);
+  assert.equal((await call('switch',{org:c.id},a.token))[0],200);
+  assert.equal((await call('schedule',{enabled:true,interval_hours:24},a.token))[0],200);
+  assert.equal((await call('schedule',null,b.token,'GET'))[1].enabled,0);
+  await DB.prepare('UPDATE jobs SET next=0').bind().run();
+  await worker.scheduled({},env,{waitUntil:p=>p}); 
+  const [,j]=await call('schedule',null,a.token,'GET');assert.ok(j.last>0);
+ }finally{DB.close()}
+});

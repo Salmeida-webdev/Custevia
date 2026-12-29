@@ -43,6 +43,24 @@ async function createWorkspace(db){
  const id=crypto.randomUUID(),invite=random().slice(0,24);
  await run(db,'INSERT INTO workspaces VALUES (?,?,?)',id,invite,now());return {id,invite};
 }
+async function companyList(db,workspace){
+ const result={...orgs};
+ for(const c of await read(db,'SELECT id,name FROM companies WHERE workspace=?',workspace))result[c.id]=c.name;
+ return result;
+}
+async function scheduleRun(db,env){
+ const j=await one(db,'SELECT * FROM jobs WHERE enabled=1 AND next<=? ORDER BY next LIMIT 1',now());
+ if(!j)return;
+ const lease=now()+3600000;
+ const claim=await q(db,'UPDATE jobs SET next=? WHERE workspace=? AND org=? AND enabled=1 AND next<=? RETURNING org',lease,j.workspace,j.org,now()).first();
+ if(!claim)return;
+ try{
+  await backup(db,{workspace:j.workspace,org:j.org,role:'Agendador'},env);
+  await run(db,'UPDATE jobs SET last=?,next=? WHERE workspace=? AND org=?',now(),now()+j.interval_hours*3600000,j.workspace,j.org);
+ }catch{
+  await log(db,{workspace:j.workspace,org:j.org,role:'Agendador'},'Falha no backup agendado','backup','agendamento');
+ }
+}
 const visibleSQL=`SELECT r.id,r.data,r.updated FROM records r WHERE r.org=? AND r.kind=? AND r.deleted=0 AND (r.workspace=? OR (r.workspace='*' AND NOT EXISTS (SELECT 1 FROM records o WHERE o.workspace=? AND o.org=r.org AND o.kind=r.kind AND o.id=r.id)))`;
 async function rows(db,s,k){
  const rr=await read(db,visibleSQL+' ORDER BY r.updated DESC LIMIT 6000',s.org,k,s.workspace,s.workspace);
@@ -134,7 +152,7 @@ function cors(req){
  try{const u=new URL(origin);ok=(u.protocol==='https:'&&(/^custevia[.\-]/.test(u.hostname)&&u.hostname.endsWith('.chatgpt.site'))) || (u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname));}catch{}
  return {'Access-Control-Allow-Origin':ok?origin:'https://custevia.boundlessanchovy32.chatgpt.site','Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Vary':'Origin','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 }
-export default {async fetch(req,env){
+export default {async scheduled(event,env){await scheduleRun(env.DB,env)},async fetch(req,env){
  const headers={...cors(req),'Content-Type':'application/json; charset=utf-8'};
  const reply=(v,status=200)=>new Response(JSON.stringify(v),{status,headers});
  try{
@@ -146,19 +164,24 @@ export default {async fetch(req,env){
   if(p[1]==='health')return reply({ok:!!(await one(db,'SELECT 1 AS ok'))});
   if(p[1]==='login'&&req.method==='POST'){
    await throttle(req,db,'login');const b=await body();
-   if(!roles[b.role]||b.password!=='Custevia@2026'||!orgs[b.org])fail(401,'Perfil ou senha inválidos.');
+   if(!roles[b.role]||b.password!=='Custevia@2026')fail(401,'Perfil ou senha inválidos.');
    let w;
    if(b.resume){const old=await getSession(new Request(req.url,{headers:{Authorization:'Bearer '+b.resume}}),db);w=await one(db,'SELECT * FROM workspaces WHERE id=?',old.workspace);}
-   else w=await createWorkspace(db);
+   else {if(!orgs[b.org])fail(401,'Organização inválida.');w=await createWorkspace(db)}
+   const companies=await companyList(db,w.id);if(!companies[b.org])fail(401,'Organização inválida.');
    const token=random(),s={workspace:w.id,org:b.org,role:b.role};
    await run(db,'INSERT INTO sessions VALUES (?,?,?,?,?)',await hash(token),w.id,b.org,b.role,now()+8*3600000);
    await log(db,s,'Entrada','sessions',b.role);
-   return reply({token,role:b.role,org:b.org,invite:w.invite});
+   return reply({token,role:b.role,org:b.org,invite:w.invite,companies:b.role==='platform'?companies:{[b.org]:companies[b.org]}});
+  }
+  if(p[1]==='portal-info'){
+   const w=await one(db,'SELECT id FROM workspaces WHERE invite=?',u.searchParams.get('invite')||'');
+   if(!w)fail(404,'Convite inválido.');return reply({companies:await companyList(db,w.id)});
   }
   if(p[1]==='portal'&&req.method==='POST'){
    await throttle(req,db,'portal');const b=await body();
    const w=await one(db,'SELECT id FROM workspaces WHERE invite=?',String(b.invite||''));
-   if(!w||!orgs[b.org])fail(400,'Convite ou empresa inválidos.');
+   if(!w||!(await companyList(db,w.id))[b.org])fail(400,'Convite ou empresa inválidos.');
    const types=['Confirmação','Consulta','Correção','Exclusão','Revogação','Portabilidade','Compartilhamento'];
    if(!types.includes(b.type))fail(400,'Tipo inválido.');
    const protocol='CV-'+crypto.randomUUID().slice(0,12).toUpperCase(),token=random(),s={workspace:w.id,org:b.org,role:'Titular'};
@@ -174,9 +197,24 @@ export default {async fetch(req,env){
   }
   let s=await getSession(req,db);
   if(p[1]==='logout'&&req.method==='POST'){await run(db,'DELETE FROM sessions WHERE hash=?',s.hash);return reply({ok:true})}
-  if(p[1]==='session')return reply({role:s.role,org:s.org,invite:(await one(db,'SELECT invite FROM workspaces WHERE id=?',s.workspace)).invite});
+  if(p[1]==='session'){
+   const companies=await companyList(db,s.workspace);
+   return reply({role:s.role,org:s.org,invite:(await one(db,'SELECT invite FROM workspaces WHERE id=?',s.workspace)).invite,companies:s.role==='platform'?companies:{[s.org]:companies[s.org]}});
+  }
+  if(p[1]==='companies'){
+   if(s.role!=='platform')fail(403,'Acesso negado.');
+   if(req.method==='GET')return reply({companies:await companyList(db,s.workspace),details:await read(db,'SELECT id,name,plan FROM companies WHERE workspace=?',s.workspace)});
+   if(['POST','PUT'].includes(req.method)){
+    const b=await body(),name=String(b.name||'').trim().slice(0,120),plan=String(b.plan||'Essencial');
+    if(!name||!['Essencial','Profissional','Corporativo'].includes(plan))fail(400,'Nome ou plano inválido.');
+    const id=req.method==='PUT'?String(b.id||''):crypto.randomUUID();
+    if(req.method==='PUT'&&!(await companyList(db,s.workspace))[id])fail(404,'Empresa não encontrada.');
+    await run(db,'INSERT INTO companies VALUES (?,?,?,?) ON CONFLICT(workspace,id) DO UPDATE SET name=excluded.name,plan=excluded.plan',s.workspace,id,name,plan);
+    await log(db,s,'Gestão de empresa','companies',id);return reply({id});
+   }
+  }
   if(p[1]==='switch'&&req.method==='POST'){
-   const b=await body();if(s.role!=='platform'||!orgs[b.org])fail(403,'Troca de empresa não autorizada.');
+   const b=await body();if(s.role!=='platform'||!(await companyList(db,s.workspace))[b.org])fail(403,'Troca de empresa não autorizada.');
    await run(db,'UPDATE sessions SET org=? WHERE hash=?',b.org,s.hash);return reply({org:b.org});
   }
   if(p[1]==='dashboard'){
@@ -207,6 +245,15 @@ export default {async fetch(req,env){
   if(p[1]==='backup-index'&&req.method==='POST'){
    if(!canWrite(s,'backup'))fail(403,'Acesso negado.');
    const b=await body();return reply(await backupIndex(db,s,env,b.id));
+  }
+  if(p[1]==='schedule'){
+   if(!canWrite(s,'backup'))fail(403,'Acesso negado.');
+   if(req.method==='GET')return reply(await one(db,'SELECT enabled,interval_hours,next,last FROM jobs WHERE workspace=? AND org=?',s.workspace,s.org)||{enabled:0,interval_hours:24,next:0,last:0});
+   if(req.method==='POST'){
+    const b=await body(),hours=Number(b.interval_hours);if(![24,168].includes(hours))fail(400,'Intervalo inválido.');
+    await run(db,'INSERT INTO jobs VALUES (?,?,?,?,?,0) ON CONFLICT(workspace,org) DO UPDATE SET enabled=excluded.enabled,interval_hours=excluded.interval_hours,next=excluded.next',s.workspace,s.org,b.enabled?1:0,hours,now()+hours*3600000);
+    await log(db,s,'Agendamento configurado','backup',String(hours));return reply({ok:true});
+   }
   }
   if(p[1]==='simulate'&&req.method==='POST'){
    if(!canWrite(s,'alerts'))fail(403,'Acesso negado.');
@@ -258,7 +305,7 @@ export default {async fetch(req,env){
   }
   if(p[1]==='reset'&&req.method==='POST'){
    if(!['platform','admin'].includes(s.role))fail(403,'Acesso negado.');
-   await db.batch(['records','audit','backups','disposals','versions','acknowledgements','requests'].map(t=>q(db,'DELETE FROM '+t+' WHERE workspace=? AND org=?',s.workspace,s.org)));
+   await db.batch(['records','audit','backups','disposals','versions','acknowledgements','requests','jobs'].map(t=>q(db,'DELETE FROM '+t+' WHERE workspace=? AND org=?',s.workspace,s.org)));
    await log(db,s,'Restauração da demonstração','workspace',s.org);return reply({ok:true});
   }
   if(p[1]==='accept'&&req.method==='POST'){

@@ -12,3 +12,5 @@ CREATE TABLE IF NOT EXISTS throttle (key TEXT PRIMARY KEY, count INTEGER NOT NUL
 CREATE TABLE IF NOT EXISTS versions (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, org TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS versions_lookup ON versions(workspace,org,kind,target,at DESC);
 CREATE TABLE IF NOT EXISTS acknowledgements (workspace TEXT NOT NULL, org TEXT NOT NULL, target TEXT NOT NULL, actor TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(workspace,org,target,actor));
+CREATE TABLE IF NOT EXISTS companies (workspace TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, plan TEXT NOT NULL, PRIMARY KEY(workspace,id));
+CREATE TABLE IF NOT EXISTS jobs (workspace TEXT NOT NULL, org TEXT NOT NULL, enabled INTEGER NOT NULL, interval_hours INTEGER NOT NULL, next INTEGER NOT NULL, last INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(workspace,org));
