@@ -1,4 +1,4 @@
-import {modules,orgs,flows} from '../dist/config.js';
+import {modules,orgs,flows} from '../dist/config-v5.js';
 import {writeFileSync,mkdirSync} from 'node:fs';
 const counts={assets:80,documents:120,processing:40,consents:100,requests:35,permissions:180,policies:25,incidents:20,events:1500,alerts:40,backup:20,continuity:10,departments:18,members:60,map:30,credentials:24,retention:35,controls:30,plans:3};
 const names={assets:'Cadastro corporativo',documents:'Documento empresarial',processing:'Operação de tratamento',consents:'Consentimento',requests:'Solicitação de titular',permissions:'Acesso temporário',policies:'Política interna',incidents:'Incidente de privacidade',events:'Evento de acesso',alerts:'Alerta de segurança',backup:'Política de backup',continuity:'Plano operacional',departments:'Departamento',members:'Colaborador',map:'Sistema corporativo',credentials:'Credencial demonstrativa',retention:'Retenção documental',controls:'Controle de proteção',plans:'Plano'};

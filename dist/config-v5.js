@@ -14,6 +14,7 @@ export const modules = {
  retention:{name:'Retenção e descarte',singular:'Política de retenção',icon:'clock',group:'Proteção',fields:['document','due','reason','owner','status']},
  events:{name:'Eventos',singular:'Evento',icon:'activity',group:'Segurança',fields:['type','department','severity','date','description','status']},
  alerts:{name:'Alertas',singular:'Alerta',icon:'bell',group:'Segurança',fields:['type','severity','owner','notes','status']},
+ rules:{name:'Regras de monitoramento',singular:'Regra de monitoramento',icon:'sliders',group:'Segurança',fields:['type','severity','description','status']},
  incidents:{name:'Incidentes',singular:'Incidente',icon:'alert',group:'Segurança',fields:['type','department','date','origin','quantity','severity','owner','plan','evidence','decisions','status']},
  credentials:{name:'Credenciais',singular:'Credencial demonstrativa',icon:'lock',group:'Segurança',fields:['location','owner','expires','reason','status']},
  backup:{name:'Recuperação',singular:'Política de backup',icon:'database',group:'Continuidade',fields:['owner','rto','rpo','expires','status']},
@@ -30,7 +31,7 @@ export const options = {classification:['Público','Interno','Confidencial','Res
 export const flows = {
  requests:['Recebida','Verificação de identidade simulada','Em análise','Aguardando providências','Respondida','Encerrada'],
  incidents:['Identificação','Triagem','Contenção','Investigação','Recuperação','Revisão','Encerramento'],
- alerts:['Novo','Reconhecido','Em investigação','Procedente','Concluído'],
+ alerts:['Novo','Reconhecido','Em investigação','Procedente','Falso positivo','Concluído'],
  permissions:['Solicitado','Aprovado','Revogado'],
  policies:['Rascunho','Em análise','Aprovado','Publicado'],
  retention:['Pendente','Em análise','Aprovado','Descartado']

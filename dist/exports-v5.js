@@ -1,4 +1,4 @@
-import {labels,modules} from './config.js';
+import {labels,modules} from './config-v5.js';
 const enc=new TextEncoder();
 const xml=s=>String(s??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
 function save(bytes,type,name){const u=URL.createObjectURL(new Blob([bytes],{type}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}

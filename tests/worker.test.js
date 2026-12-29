@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../worker/index.js';
 import {makeDB} from './support.js';
-import {parseCSV} from '../dist/exports.js';
+import {parseCSV} from '../dist/exports-v5.js';
 test('fluxos, isolamento, permissões, portal e recuperação',async()=>{
  const DB=makeDB(),env={DB,BACKUP_KEY:'ab'.repeat(32)};
  const call=async(path,method='GET',body,token)=>{
@@ -77,5 +77,22 @@ test('empresas e agendamento restritos ao espaço',async()=>{
   await DB.prepare('UPDATE jobs SET next=0').bind().run();
   await worker.scheduled({},env,{waitUntil:p=>p}); 
   const [,j]=await call('schedule',null,a.token,'GET');assert.ok(j.last>0);
+ }finally{DB.close()}
+});
+test('regras de alertas e exercício de continuidade respeitam permissões',async()=>{
+ const DB=makeDB(),env={DB,BACKUP_KEY:'ab'.repeat(32)};
+ const call=async(path,body,token)=>{
+  const r=await worker.fetch(new Request('https://api.test/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)}),env);
+  return [r.status,await r.json()];
+ };
+ try{
+  const [,a]=await call('login',{role:'admin',org:'1',password:'Custevia@2026'});
+  const [,e]=await call('login',{role:'employee',org:'1',password:'Custevia@2026'});
+  const [rs]=await call('records/rules',{name:'Apenas crítica',type:'Acesso',severity:'Crítica',status:'Ativo'},a.token);assert.equal(rs,200);
+  const [ss,s]=await call('simulate',{},a.token);assert.equal(ss,200);assert.equal(s.alert,false);
+  const [,p]=await call('records/continuity',{name:'Plano de teste',status:'Ativo'},a.token);
+  assert.equal((await call('continuity-test',{id:p.id,scenario:'Sistema indisponível'},e.token))[0],403);
+  const [ts,t]=await call('continuity-test',{id:p.id,scenario:'Sistema indisponível',checks:{'Responsáveis':'Validado','Dependências':'Validado','Procedimento':'Validado','Comunicação':'Validado'}},a.token);
+  assert.equal(ts,200);assert.equal(t.status,'Concluído');
  }finally{DB.close()}
 });

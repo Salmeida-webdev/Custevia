@@ -1,6 +1,6 @@
-import {roles,orgs,modules,labels,options,flows} from './config.js';
+import {roles,orgs,modules,labels,options,flows} from './config-v5.js';
 import {icon,brand} from './icons.js';
-import {downloadReport,parseCSV} from './exports.js';
+import {downloadReport,parseCSV} from './exports-v5.js';
 const API=['localhost','127.0.0.1'].includes(location.hostname)?'/api':'https://custevia-api.lmxsds.workers.dev/api';
 const root=document.querySelector('#app'),overlay=document.querySelector('#overlay'),toast=document.querySelector('#toast');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -11,11 +11,11 @@ const mergeCompanies=c=>{for(const k of Object.keys(orgs))delete orgs[k];Object.
 const access={
  platform:Object.keys(modules),admin:Object.keys(modules).filter(k=>k!=='plans'),
  dpo:['assets','map','processing','consents','requests','permissions','documents','retention','incidents','policies','controls','audit','departments','continuity'],
- security:['assets','map','permissions','documents','events','alerts','incidents','credentials','backup','continuity','controls','audit','retention'],
+ security:['assets','map','permissions','documents','events','alerts','rules','incidents','credentials','backup','continuity','controls','audit','retention'],
  employee:['assets','map','documents','permissions','requests','policies','consents','incidents'],
- auditor:['assets','map','processing','consents','requests','permissions','documents','retention','events','alerts','incidents','credentials','backup','continuity','policies','controls','audit','departments']
+ auditor:['assets','map','processing','consents','requests','permissions','documents','retention','events','alerts','rules','incidents','credentials','backup','continuity','policies','controls','audit','departments']
 };
-const writable={platform:Object.keys(modules),admin:Object.keys(modules).filter(k=>!['plans','audit','events'].includes(k)),dpo:['assets','map','processing','consents','requests','permissions','documents','retention','incidents','policies','controls'],security:['map','permissions','events','alerts','incidents','credentials','backup','continuity','controls'],employee:['assets','permissions','requests','consents','incidents'],auditor:[]};
+const writable={platform:Object.keys(modules),admin:Object.keys(modules).filter(k=>!['plans','audit','events'].includes(k)),dpo:['assets','map','processing','consents','requests','permissions','documents','retention','incidents','policies','controls'],security:['map','permissions','events','alerts','rules','incidents','credentials','backup','continuity','controls'],employee:['assets','permissions','requests','consents','incidents'],auditor:[]};
 const can=k=>writable[state.session?.role]?.includes(k);
 const fmt=n=>Number(n||0).toLocaleString('pt-BR');
 const footer=()=>'<footer class="footer"><span>Desenvolvido por LMX Soluções Digitais/Segundo Almeida</span><span>Custevia · DEMO</span></footer>';
@@ -96,6 +96,7 @@ async function detail(k,id){
  state.selected=r;
  const fields=modules[k].fields.length?modules[k].fields:['description','owner','date','status','department'];
  let actions=(can(k)&&k!=='audit'&&state.session.role!=='employee'?btn('Editar','edit','edit','primary'):'');
+ if(k==='continuity'&&can(k))actions+=btn('Simular indisponibilidade','continuity-test','repeat');
  if(k==='retention'&&can(k))actions+=btn('Executar descarte','dispose','clock');
  if(k==='credentials'&&can(k))actions+=btn('Rotacionar','rotate','refresh');
  if(k==='policies'&&state.session.role!=='auditor'&&r.status==='Publicado')actions+=btn('Registrar aceite','accept','check');
@@ -189,7 +190,11 @@ document.addEventListener('click',async e=>{
    modal('Editar ativos selecionados','<form id="bulk-form" class="stack"><p>'+selectedAssets.size+' ativos selecionados.</p><label class="field">Campo<select name="field"><option value="classification">Classificação</option><option value="department">Departamento</option><option value="status">Status</option></select></label><label class="field">Novo valor<input name="value" required></label><button class="btn primary">Aplicar alteração</button></form>');
   }
   else if(a==='retention-check'){const r=await api('retention-check','POST',{});tell(r.archived+' documentos arquivados.');await modulePage('retention')}
-  else if(a==='simulate'){await api('simulate','POST',{});tell('Evento e alerta sintéticos criados.');await refresh()}
+  else if(a==='simulate'){const r=await api('simulate','POST',{});tell(r.alert?'Evento e alerta sintéticos criados.':'Evento criado sem alerta conforme as regras.');await refresh()}
+  else if(a==='continuity-test'){
+   const checks=['Responsáveis','Dependências','Procedimento','Comunicação'];
+   modal('Exercício de continuidade','<form id="continuity-form" class="stack" data-id="'+esc(state.selected.id)+'"><label class="field">Cenário<select name="scenario">'+['Sistema indisponível','Fornecedor indisponível','Falha de acesso'].map(x=>'<option>'+x+'</option>').join('')+'</select></label>'+checks.map(x=>'<label class="field">'+x+'<select name="'+x+'"><option>Pendente</option><option>Validado</option><option>Falhou</option></select></label>').join('')+'<button class="btn primary">Registrar exercício</button></form>');
+  }
   else if(a==='backup-create'){const d=await api('backup','POST',{action:'create'});tell('Backup criptografado criado.');await backupModal(d.id);await modulePage('backup')}
   else if(a==='backup-list')await backupModal();
   else if(a==='schedule'){
@@ -224,7 +229,7 @@ function restoreOptions(){
 }
 document.addEventListener('change',e=>{if(e.target.id==='restore-kind')restoreOptions()});
 document.addEventListener('submit',async e=>{
- const f=e.target;if(!['login-form','record-form','portal-form','track-form','connect-form','access-form','export-form','restore-form','bulk-form','schedule-form','company-form'].includes(f.getAttribute('id')))return;e.preventDefault();
+ const f=e.target;if(!['login-form','record-form','portal-form','track-form','connect-form','access-form','export-form','restore-form','bulk-form','schedule-form','company-form','continuity-form'].includes(f.getAttribute('id')))return;e.preventDefault();
  const data=Object.fromEntries(new FormData(f));const submit=f.querySelector('[type=submit],button:not([type])');if(submit)submit.disabled=true;
  try{
   if(f.getAttribute('id')==='login-form'){
@@ -241,6 +246,8 @@ document.addEventListener('submit',async e=>{
    const r=state.records.find(x=>x.id===data.source);await api('records/map/'+encodeURIComponent(r.id),'PUT',{...r,links:[...new Set([...(r.links||'').split(',').filter(Boolean),data.target])].join(',')});close();await modulePage('map');mapView();tell('Conexão salva.');
   }else if(f.getAttribute('id')==='access-form'){
    const q=data.q.toLowerCase(),rs=state.records.filter(r=>[r.subject,r.document].some(v=>String(v||'').toLowerCase().includes(q)));overlay.querySelector('#access-results').innerHTML='<div class="stack" style="margin-top:12px">'+rs.slice(0,50).map(r=>'<div class="detail"><strong>'+esc(r.subject)+'</strong><span>'+esc(r.document)+' · '+esc(r.reason)+'</span>'+pill(r.status)+'</div>').join('')+'</div>';
+  }else if(f.getAttribute('id')==='continuity-form'){
+   const {scenario,...checks}=data;const r=await api('continuity-test','POST',{id:f.dataset.id,scenario,checks});close();await modulePage('continuity');modal('Resultado do exercício','<div class="notice">'+esc(r.status)+' · '+esc(r.scenario)+'</div><div class="details">'+Object.entries(r.checks).map(([k,v])=>'<div class="detail"><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>');
   }else if(f.getAttribute('id')==='schedule-form'){
    await api('schedule','POST',{enabled:data.enabled==='1',interval_hours:Number(data.interval_hours)});close();tell('Agendamento salvo.');
   }else if(f.getAttribute('id')==='company-form'){

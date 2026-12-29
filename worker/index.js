@@ -1,4 +1,4 @@
-import {roles,orgs,modules,options,flows} from '../dist/config.js';
+import {roles,orgs,modules,options,flows} from '../dist/config-v5.js';
 const enc=new TextEncoder();
 const now=()=>Date.now();
 const random=()=>crypto.randomUUID()+crypto.randomUUID();
@@ -13,14 +13,14 @@ const allowed={
  platform:Object.keys(modules),
  admin:Object.keys(modules).filter(k=>k!=='plans'),
  dpo:['assets','map','processing','consents','requests','permissions','documents','retention','incidents','policies','controls','audit','departments','continuity'],
- security:['assets','map','permissions','documents','events','alerts','incidents','credentials','backup','continuity','controls','audit','retention'],
+ security:['assets','map','permissions','documents','events','alerts','rules','incidents','credentials','backup','continuity','controls','audit','retention'],
  employee:['assets','map','documents','permissions','requests','policies','consents','incidents'],
- auditor:['assets','map','processing','consents','requests','permissions','documents','retention','events','alerts','incidents','credentials','backup','continuity','policies','controls','audit','departments']
+ auditor:['assets','map','processing','consents','requests','permissions','documents','retention','events','alerts','rules','incidents','credentials','backup','continuity','policies','controls','audit','departments']
 };
 const writes={
  platform:Object.keys(modules),admin:Object.keys(modules).filter(k=>!['plans','audit','events'].includes(k)),
  dpo:['assets','map','processing','consents','requests','permissions','documents','retention','incidents','policies','controls'],
- security:['map','permissions','events','alerts','incidents','credentials','backup','continuity','controls'],
+ security:['map','permissions','events','alerts','rules','incidents','credentials','backup','continuity','controls'],
  employee:['assets','permissions','requests','consents','incidents'],
  auditor:[]
 };
@@ -258,8 +258,21 @@ export default {async scheduled(event,env){await scheduleRun(env.DB,env)},async 
   if(p[1]==='simulate'&&req.method==='POST'){
    if(!canWrite(s,'alerts'))fail(403,'Acesso negado.');
    const id=crypto.randomUUID();await put(db,s,'events',id,{name:'Acesso incompatível simulado',type:'Acesso',severity:'Alta',department:'Tecnologia',date:new Date().toISOString(),status:'Ativo'});
-   await put(db,s,'alerts',id,{name:'Acesso incompatível simulado',type:'Acesso',severity:'Alta',owner:s.role,status:'Novo',notes:'Evento sintético para investigação.'});
-   await log(db,s,'Simulação de evento','alerts',id);return reply({id});
+   const rules=await rows(db,s,'rules'),rank=['Baixa','Média','Alta','Crítica'];
+   const matched=!rules.length||rules.some(r=>r.status==='Ativo'&&(!r.type||r.type==='Acesso'||r.type==='Todos')&&rank.indexOf('Alta')>=Math.max(0,rank.indexOf(r.severity)));
+   if(matched)await put(db,s,'alerts',id,{name:'Acesso incompatível simulado',type:'Acesso',severity:'Alta',owner:s.role,status:'Novo',notes:'Evento sintético para investigação.'});
+   await log(db,s,'Simulação de evento',matched?'alerts':'events',id);return reply({id,alert:matched});
+  }
+  if(p[1]==='continuity-test'&&req.method==='POST'){
+   if(!canWrite(s,'continuity'))fail(403,'Acesso negado.');
+   const b=await body(),plan=await item(db,s,'continuity',b.id);
+   if(!plan||!['Sistema indisponível','Fornecedor indisponível','Falha de acesso'].includes(b.scenario))fail(400,'Plano ou cenário inválido.');
+   const start=performance.now(),checks=['Responsáveis','Dependências','Procedimento','Comunicação'];
+   const results=Object.fromEntries(checks.map(k=>[k,['Pendente','Validado','Falhou'].includes(b.checks?.[k])?b.checks[k]:'Pendente']));
+   const status=Object.values(results).every(x=>x==='Validado')?'Concluído':'Em andamento',id=crypto.randomUUID();
+   const report={scenario:b.scenario,checks:results,elapsedMs:Math.round(performance.now()-start),planId:plan.id};
+   await put(db,s,'continuity',id,{name:'Exercício · '+plan.name,owner:s.role,department:plan.department||'',date:new Date().toISOString().slice(0,10),status,plan:JSON.stringify(report)});
+   await log(db,s,'Exercício de continuidade','continuity',id);return reply({id,...report,status});
   }
   if(p[1]==='dispose'&&req.method==='POST'){
    if(!canWrite(s,'retention')||!['platform','admin','dpo'].includes(s.role))fail(403,'Acesso negado.');
