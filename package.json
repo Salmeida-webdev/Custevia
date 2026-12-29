@@ -5,7 +5,7 @@
   "scripts": {
     "test": "node worker/seed.mjs && node --test tests/*.test.js",
     "seed": "node worker/seed.mjs",
-    "check": "node --check worker/index.js && node --check dist/app.js && node --check dist/config.js",
+    "check": "node --check worker/index.js && node --check dist/app-v4.js && node --check dist/config.js",
     "dev": "node worker/seed.mjs && node dev.mjs"
   }
 }
