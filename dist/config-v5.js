@@ -1,3 +1,5 @@
+export const usernames = {platform:'plataforma@custevia.demo',admin:'empresa@custevia.demo',dpo:'dpo@custevia.demo',security:'seguranca@custevia.demo',employee:'colaborador@custevia.demo',auditor:'auditor@custevia.demo'};
+export const demoPassword = 'Custevia@2026';
 export const roles = {
  platform:'Administrador da plataforma', admin:'Administrador da empresa', dpo:'Encarregado de dados · DPO',
  security:'Analista de segurança', employee:'Colaborador', auditor:'Auditor'

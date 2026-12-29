@@ -103,3 +103,8 @@ body{background:var(--bg)}.brand{display:inline-flex;align-items:center;line-hei
 @media(max-height:440px),(max-width:290px){
  .login-page{height:auto;min-height:100dvh;overflow:visible;grid-template-rows:auto 1fr auto}
 }
+
+.login-settings{grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+.login-settings .field{min-width:0}
+@media(max-width:1000px){.login-settings{grid-template-columns:repeat(2,minmax(0,1fr))}.login-button{grid-column:auto}}
+@media(max-width:760px){.login-settings{grid-template-columns:repeat(2,minmax(0,1fr))}.login-button{grid-column:auto;width:100%;min-height:36px;height:36px}.login-settings .field{font-size:11px}}

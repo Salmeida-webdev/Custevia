@@ -1,7 +1,7 @@
-import {roles,orgs,modules,labels,options,flows} from './config-v5.js';
+import {roles,orgs,modules,labels,options,flows,usernames,demoPassword} from './config-v5.js';
 import {icon,brand} from './icons.js';
 import {downloadReport,parseCSV} from './exports-v5.js';
-const API=['localhost','127.0.0.1'].includes(location.hostname)?'/api':'https://custevia-api.lmxsds.workers.dev/api';
+const API=['localhost','127.0.0.1'].includes(location.hostname)?'/api':'https://custevia-api.treinador-jhonysmariani-941.workers.dev/api';
 const root=document.querySelector('#app'),overlay=document.querySelector('#overlay'),toast=document.querySelector('#toast');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeStorage={getItem(k){try{return sessionStorage.getItem(k)}catch{return null}},setItem(k,v){try{sessionStorage.setItem(k,v)}catch{}},removeItem(k){try{sessionStorage.removeItem(k)}catch{}}};
@@ -94,7 +94,7 @@ function explorerContent(k){
 }
 function login(){
  const resume=!!state.session,chosen=state.preferredRole||'platform';state.preferredRole=null;
- root.innerHTML='<div class="login-page"><header class="public-nav login-nav"><a href="#home" aria-label="Custevia · Início">'+brand()+'</a><a class="btn ghost" href="#home">Voltar ao início</a></header><main class="login-layout"><div class="login-intro"><div class="eyebrow">Acesso à plataforma</div><h1>Escolha seu perfil</h1><p>Selecione sua área de atuação e entre no espaço de trabalho.</p></div><form method="post" id="login-form" class="login-form"><fieldset><legend>Perfil de acesso</legend><div class="role-grid">'+Object.entries(roles).map(([k,v])=>'<label class="role-card"><input type="radio" name="role" value="'+k+'" '+(k===chosen?'checked':'')+' required><span class="role-number">'+roleInfo[k][0]+' / '+esc(modulesForRole[k])+'</span><strong>'+esc(v)+'</strong><small>'+esc(roleInfo[k][1])+'</small></label>').join('')+'</div></fieldset><div class="login-settings"><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label class="field">Senha de acesso<input name="password" type="password" autocomplete="current-password" value="Custevia@2026" required></label><button class="btn primary login-button" type="submit">'+icon('lock')+' Entrar no painel</button></div>'+(resume?'<label class="resume"><input type="checkbox" name="resume" checked> Manter o espaço atual</label>':'')+'<p id="login-error" class="login-message" role="alert">Use apenas dados fictícios neste ambiente.</p></form></main>'+footer()+'</div>';
+ root.innerHTML='<div class="login-page"><header class="public-nav login-nav"><a href="#home" aria-label="Custevia · Início">'+brand()+'</a><a class="btn ghost" href="#home">Voltar ao início</a></header><main class="login-layout"><div class="login-intro"><div class="eyebrow">Acesso à plataforma</div><h1>Escolha seu perfil</h1><p>Selecione sua área de atuação e entre no espaço de trabalho.</p></div><form method="post" id="login-form" class="login-form"><fieldset><legend>Perfil de acesso</legend><div class="role-grid">'+Object.entries(roles).map(([k,v])=>'<label class="role-card"><input type="radio" name="role" value="'+k+'" '+(k===chosen?'checked':'')+' required><span class="role-number">'+roleInfo[k][0]+' / '+esc(modulesForRole[k])+'</span><strong>'+esc(v)+'</strong><small>'+esc(roleInfo[k][1])+'</small></label>').join('')+'</div></fieldset><div class="login-settings"><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label class="field">Login de acesso<input name="username" type="email" autocomplete="username" value="'+esc(usernames[chosen])+'" required></label><label class="field">Senha de acesso<input name="password" type="password" autocomplete="current-password" value="'+esc(demoPassword)+'" required></label><button class="btn primary login-button" type="submit">'+icon('lock')+' Entrar no painel</button></div>'+(resume?'<label class="resume"><input type="checkbox" name="resume" checked> Manter o espaço atual</label>':'')+'<p id="login-error" class="login-message" role="alert">Use apenas dados fictícios neste ambiente.</p></form></main>'+footer()+'</div>';
 }
 function portal(){
  const invite=new URLSearchParams(location.hash.split('?')[1]||'').get('convite')||state.session?.invite||'';
@@ -221,6 +221,9 @@ async function refresh(){
 window.addEventListener('hashchange',()=>refresh());
 document.addEventListener('input',e=>{if(e.target.id==='filter'){state.filter=e.target.value;state.offset=0;renderCards(state.page)}});
 document.addEventListener('change',async e=>{
+ if(e.target.name==='role'&&e.target.closest('#login-form')){
+  const f=e.target.closest('form');f.elements.username.value=usernames[e.target.value];f.elements.password.value=demoPassword;
+ }
  if(e.target.dataset.assetCheck){const id=e.target.dataset.assetCheck;if(e.target.checked)selectedAssets.add(id);else selectedAssets.delete(id)}
  if(e.target.id==='status-filter'){state.status=e.target.value;state.offset=0;renderCards(state.page)}
  if(e.target.id==='org-switch'){try{await api('switch','POST',{org:e.target.value});state.session.org=e.target.value;await refresh();tell('Organização alterada.')}catch(err){tell(err.message)}}
