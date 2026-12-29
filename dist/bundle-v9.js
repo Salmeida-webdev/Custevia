@@ -1,3 +1,4 @@
+(()=>{
 const {roles,orgs,modules,labels,options,flows}=(()=>{
 const roles = {
  platform:'Administrador da plataforma', admin:'Administrador da empresa', dpo:'Encarregado de dados · DPO',
@@ -167,7 +168,8 @@ return {downloadReport,parseCSV};
 const API=['localhost','127.0.0.1'].includes(location.hostname)?'/api':'https://custevia-api.lmxsds.workers.dev/api';
 const root=document.querySelector('#app'),overlay=document.querySelector('#overlay'),toast=document.querySelector('#toast');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state={token:sessionStorage.getItem('custevia-token')||'',session:null,page:'home',records:[],filter:'',status:'',offset:0,selected:null,menu:false,dashboard:null};
+const safeStorage={getItem(k){try{return sessionStorage.getItem(k)}catch{return null}},setItem(k,v){try{sessionStorage.setItem(k,v)}catch{}},removeItem(k){try{sessionStorage.removeItem(k)}catch{}}};
+const state={token:safeStorage.getItem('custevia-token')||'',session:null,page:'home',records:[],filter:'',status:'',offset:0,selected:null,menu:false,dashboard:null};
 const selectedAssets=new Set();
 const baseOrgs={...orgs};
 const mergeCompanies=c=>{for(const k of Object.keys(orgs))delete orgs[k];Object.assign(orgs,baseOrgs,c||{})};
@@ -201,7 +203,7 @@ async function api(path,method='GET',body){
 async function requestAPI(path,method='GET',body){
  const r=await fetch(API+'/'+path,{method,signal:AbortSignal.timeout(path==='login'?20000:12000),headers:{...(state.token?{Authorization:'Bearer '+state.token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
  let data;try{data=await r.json()}catch{throw Error('Resposta inválida da API.')}
- if(!r.ok){if(r.status===401&&state.session){state.token='';state.session=null;sessionStorage.removeItem('custevia-token');location.hash='#login'}throw Error(data.error||'Falha na operação.')}return data;
+ if(!r.ok){if(r.status===401&&state.session){state.token='';state.session=null;safeStorage.removeItem('custevia-token');location.hash='#login'}throw Error(data.error||'Falha na operação.')}return data;
 }
 function modal(title,body){overlay.innerHTML='<div class="overlay"><section class="modal" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="modal-head"><h3>'+esc(title)+'</h3><button class="iconbtn" data-action="close" aria-label="Fechar">'+icon('close')+'</button></div>'+body+'</section></div>';overlay.querySelectorAll('form').forEach(f=>f.method='post');overlay.querySelector('input,select,button')?.focus()}
 function close(){overlay.innerHTML=''}
@@ -448,7 +450,7 @@ document.addEventListener('click',async e=>{
   else if(a==='notifications'){const d=await api('dashboard');modal('Notificações internas','<div class="stack">'+[['requests','Solicitações pendentes',d.pendingRequests],['incidents','Incidentes em aberto',d.openIncidents],['alerts','Alertas novos',d.alerts]].filter(([x])=>x in d.counts).map(([x,l,n])=>'<button class="btn" data-action="navigate" data-page="'+x+'">'+icon(modules[x].icon)+' '+l+' · '+fmt(n)+'</button>').join('')+'</div>')}
   else if(a==='account')modal('Seu perfil','<div class="stack"><h3>'+esc(roles[state.session.role])+'</h3><p>'+esc(orgs[state.session.org])+'</p><div class="notice">Convite do portal para este espaço<br><strong>'+esc(state.session.invite)+'</strong></div><div class="actions">'+btn('Trocar perfil','login','users')+(['platform','admin'].includes(state.session.role)?btn('Restaurar demonstração','reset','refresh','danger'):'')+btn('Sair','logout','logout')+'</div></div>');
   else if(a==='reset'){if(confirm('Restaurar os dados fictícios desta organização no seu espaço? As alterações locais serão removidas.')){await api('reset','POST',{});close();go('app/dashboard');tell('Demonstração restaurada.')}}
-  else if(a==='logout'){await api('logout','POST',{});state.token='';state.session=null;sessionStorage.removeItem('custevia-token');go('home')}
+  else if(a==='logout'){await api('logout','POST',{});state.token='';state.session=null;safeStorage.removeItem('custevia-token');go('home')}
   else if(a==='copy-token'){await navigator.clipboard.writeText(b.dataset.value);tell('Copiado.')}
  }catch(err){tell(err.message)}
 });
@@ -467,7 +469,7 @@ document.addEventListener('submit',async e=>{
   if(f.getAttribute('id')==='login-form'){
    if(data.resume&&state.token)data.resume=state.token;else delete data.resume;
    const error=document.querySelector('#login-error');if(error)error.textContent='Conectando ao painel…';
-   const r=await api('login','POST',data);state.token=r.token;sessionStorage.setItem('custevia-token',r.token);state.session={role:r.role,org:r.org,invite:r.invite,companies:r.companies};mergeCompanies(r.companies);api('dashboard').catch(()=>{});go('app/dashboard');
+   const r=await api('login','POST',data);state.token=r.token;safeStorage.setItem('custevia-token',r.token);state.session={role:r.role,org:r.org,invite:r.invite,companies:r.companies};mergeCompanies(r.companies);api('dashboard').catch(()=>{});go('app/dashboard');
   }else if(f.getAttribute('id')==='record-form'){
    const k=f.dataset.kind,id=f.dataset.id;if(id&&k==='map'){data.x=state.selected?.x;data.y=state.selected?.y}await api('records/'+k+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',data);close();await modulePage(k);tell('Registro salvo.');
   }else if(f.getAttribute('id')==='portal-form'){
@@ -518,8 +520,10 @@ async function init(){
  if(state.token&&route.startsWith('app/')){
   root.innerHTML='<main class="startup"><div class="eyebrow">Custevia</div><h2>Restaurando seu espaço</h2><p>Validando a sessão com segurança.</p></main>';
   try{state.session=await api('session');mergeCompanies(state.session.companies)}
-  catch{state.token='';sessionStorage.removeItem('custevia-token');location.hash='#login'}
- }else if(state.token){state.token='';sessionStorage.removeItem('custevia-token')}
+  catch{state.token='';safeStorage.removeItem('custevia-token');location.hash='#login'}
+ }else if(state.token){state.token='';safeStorage.removeItem('custevia-token')}
  await refresh();
 }
-init().catch(e=>tell(e.message));
+init().then(()=>{document.documentElement.dataset.ready='true'}).catch(e=>{console.error(e);window.dispatchEvent(new Event('custevia-init-error'))});
+
+})();

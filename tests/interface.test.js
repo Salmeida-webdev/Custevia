@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createContext,runInContext} from 'node:vm';
-const bundle=readFileSync(new URL('../dist/bundle-v8.js',import.meta.url),'utf8');
+const bundle=readFileSync(new URL('../dist/bundle-v9.js',import.meta.url),'utf8').replace(/^\(\(\)=>\{\n/,'').replace(/\n\}\)\(\);\n$/,'');
 function environment(hash){
  const nodes=new Map();
- const document={querySelector(sel){if(!nodes.has(sel))nodes.set(sel,{innerHTML:'',textContent:'',scrollIntoView(){}});return nodes.get(sel)},addEventListener(){}};
- const ctx=createContext({document,window:{addEventListener(){},scrollTo(){}},location:{hash},sessionStorage:{getItem(){return null},removeItem(){}},setTimeout,clearTimeout,AbortSignal,TextEncoder,console});
+ const document={documentElement:{dataset:{}},querySelector(sel){if(!nodes.has(sel))nodes.set(sel,{innerHTML:'',textContent:'',scrollIntoView(){}});return nodes.get(sel)},addEventListener(){}};
+ const ctx=createContext({document,window:{addEventListener(){},scrollTo(){},dispatchEvent(){}},location:{hash},sessionStorage:{getItem(){return null},removeItem(){}},setTimeout,clearTimeout,AbortSignal,TextEncoder,console});
  runInContext(bundle,ctx);return {ctx,nodes,run:s=>runInContext(s,ctx)};
 }
 test('landing oferece conteúdo e explorador navegável',()=>{
