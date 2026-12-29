@@ -27,7 +27,7 @@ async function api(path,method='GET',body){
  let data;try{data=await r.json()}catch{throw Error('Resposta inválida da API.')}
  if(!r.ok){if(r.status===401&&state.session){state.token='';state.session=null;sessionStorage.removeItem('custevia-token');location.hash='#login'}throw Error(data.error||'Falha na operação.')}return data;
 }
-function modal(title,body){overlay.innerHTML='<div class="overlay"><section class="modal" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="modal-head"><h3>'+esc(title)+'</h3><button class="iconbtn" data-action="close" aria-label="Fechar">'+icon('close')+'</button></div>'+body+'</section></div>';overlay.querySelector('input,select,button')?.focus()}
+function modal(title,body){overlay.innerHTML='<div class="overlay"><section class="modal" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="modal-head"><h3>'+esc(title)+'</h3><button class="iconbtn" data-action="close" aria-label="Fechar">'+icon('close')+'</button></div>'+body+'</section></div>';overlay.querySelectorAll('form').forEach(f=>f.method='post');overlay.querySelector('input,select,button')?.focus()}
 function close(){overlay.innerHTML=''}
 function go(page){close();state.menu=false;location.hash='#'+page}
 function landing(){
@@ -39,11 +39,11 @@ function landing(){
 }
 function login(){
  const resume=!!state.session;
- root.innerHTML='<div class="public-nav"><a href="#home">'+brand()+'</a>'+btn('Voltar ao início','home','grid','ghost')+'</div><main class="portal-wrap"><div class="panel stack"><div class="eyebrow">Acesso demonstrativo</div><h2>Entrar na Custevia</h2><p>Selecione o perfil para preencher as credenciais de demonstração.</p><form id="login-form" class="stack"><label class="field">Perfil<select name="role">'+Object.entries(roles).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label class="field">Senha demonstrativa<input name="password" type="password" autocomplete="current-password" value="Custevia@2026" required></label>'+(resume?'<label><input type="checkbox" name="resume" checked> Manter o espaço atual</label>':'')+'<button class="btn primary" type="submit">'+icon('lock')+' Entrar no painel</button></form><p class="notice">Credenciais públicas para teste. Não insira dados pessoais reais.</p></div></main>'+footer();
+ root.innerHTML='<div class="public-nav"><a href="#home">'+brand()+'</a>'+btn('Voltar ao início','home','grid','ghost')+'</div><main class="portal-wrap"><div class="panel stack"><div class="eyebrow">Acesso demonstrativo</div><h2>Entrar na Custevia</h2><p>Selecione o perfil para preencher as credenciais de demonstração.</p><form method="post" id="login-form" class="stack"><label class="field">Perfil<select name="role">'+Object.entries(roles).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label class="field">Senha demonstrativa<input name="password" type="password" autocomplete="current-password" value="Custevia@2026" required></label>'+(resume?'<label><input type="checkbox" name="resume" checked> Manter o espaço atual</label>':'')+'<button class="btn primary" type="submit">'+icon('lock')+' Entrar no painel</button></form><p class="notice">Credenciais públicas para teste. Não insira dados pessoais reais.</p></div></main>'+footer();
 }
 function portal(){
  const invite=new URLSearchParams(location.hash.split('?')[1]||'').get('convite')||state.session?.invite||'';
- root.innerHTML='<div class="public-nav"><a href="#home">'+brand()+'</a>'+btn('Início','home','grid','ghost')+'</div><main class="portal-wrap"><div class="page-head"><div><div class="eyebrow">Atendimento de privacidade</div><h2>Portal do titular</h2><p>Abra uma solicitação ou acompanhe seu protocolo.</p></div></div><div class="tabs">'+btn('Nova solicitação','portal-new','plus',state.portalTab!=='track'?'active':'')+btn('Acompanhar','portal-track','history',state.portalTab==='track'?'active':'')+'</div><div class="panel">'+(state.portalTab==='track'?'<form id="track-form" class="stack"><label class="field">Protocolo<input name="protocol" required></label><label class="field">Código de acompanhamento<input name="token" required></label><button class="btn primary">Consultar protocolo</button></form>':'<form id="portal-form" class="stack"><label class="field">Código de convite da organização<input name="invite" value="'+esc(invite)+'" required></label><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'" '+(state.session?.org===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="field">Tipo de solicitação<select name="type">'+['Confirmação','Consulta','Correção','Exclusão','Revogação','Portabilidade','Compartilhamento'].map(x=>'<option>'+x+'</option>').join('')+'</select></label><label class="field">Descrição demonstrativa<textarea name="notes" maxlength="2000"></textarea></label><button class="btn primary">Gerar protocolo</button></form>')+'</div><p class="notice">Use apenas informações fictícias. A verificação de identidade é simulada.</p></main>'+footer();
+ root.innerHTML='<div class="public-nav"><a href="#home">'+brand()+'</a>'+btn('Início','home','grid','ghost')+'</div><main class="portal-wrap"><div class="page-head"><div><div class="eyebrow">Atendimento de privacidade</div><h2>Portal do titular</h2><p>Abra uma solicitação ou acompanhe seu protocolo.</p></div></div><div class="tabs">'+btn('Nova solicitação','portal-new','plus',state.portalTab!=='track'?'active':'')+btn('Acompanhar','portal-track','history',state.portalTab==='track'?'active':'')+'</div><div class="panel">'+(state.portalTab==='track'?'<form method="post" id="track-form" class="stack"><label class="field">Protocolo<input name="protocol" required></label><label class="field">Código de acompanhamento<input name="token" required></label><button class="btn primary">Consultar protocolo</button></form>':'<form method="post" id="portal-form" class="stack"><label class="field">Código de convite da organização<input name="invite" value="'+esc(invite)+'" required></label><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'" '+(state.session?.org===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="field">Tipo de solicitação<select name="type">'+['Confirmação','Consulta','Correção','Exclusão','Revogação','Portabilidade','Compartilhamento'].map(x=>'<option>'+x+'</option>').join('')+'</select></label><label class="field">Descrição demonstrativa<textarea name="notes" maxlength="2000"></textarea></label><button class="btn primary">Gerar protocolo</button></form>')+'</div><p class="notice">Use apenas informações fictícias. A verificação de identidade é simulada.</p></main>'+footer();
 }
 function shell(){
  const s=state.session,groups={};for(const k of access[s.role]){const g=modules[k].group;(groups[g]??=[]).push(k)}
@@ -224,34 +224,34 @@ function restoreOptions(){
 }
 document.addEventListener('change',e=>{if(e.target.id==='restore-kind')restoreOptions()});
 document.addEventListener('submit',async e=>{
- const f=e.target;if(!['login-form','record-form','portal-form','track-form','connect-form','access-form','export-form','restore-form','bulk-form','schedule-form','company-form'].includes(f.id))return;e.preventDefault();
+ const f=e.target;if(!['login-form','record-form','portal-form','track-form','connect-form','access-form','export-form','restore-form','bulk-form','schedule-form','company-form'].includes(f.getAttribute('id')))return;e.preventDefault();
  const data=Object.fromEntries(new FormData(f));const submit=f.querySelector('[type=submit],button:not([type])');if(submit)submit.disabled=true;
  try{
-  if(f.id==='login-form'){
+  if(f.getAttribute('id')==='login-form'){
    if(data.resume&&state.token)data.resume=state.token;else delete data.resume;
    const r=await api('login','POST',data);state.token=r.token;sessionStorage.setItem('custevia-token',r.token);state.session={role:r.role,org:r.org,invite:r.invite,companies:r.companies};mergeCompanies(r.companies);go('app/dashboard');
-  }else if(f.id==='record-form'){
+  }else if(f.getAttribute('id')==='record-form'){
    const k=f.dataset.kind,id=f.dataset.id;if(id&&k==='map'){data.x=state.selected?.x;data.y=state.selected?.y}await api('records/'+k+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',data);close();await modulePage(k);tell('Registro salvo.');
-  }else if(f.id==='portal-form'){
+  }else if(f.getAttribute('id')==='portal-form'){
    const r=await api('portal','POST',data);modal('Solicitação recebida','<p>Guarde o protocolo e o código para consultar o andamento.</p><div class="notice"><strong>'+esc(r.protocol)+'</strong><br><span style="overflow-wrap:anywhere">'+esc(r.token)+'</span></div>'+btn('Copiar dados','copy-token','file','','data-value="'+esc(r.protocol+' '+r.token)+'"'));f.reset();
-  }else if(f.id==='track-form'){
+  }else if(f.getAttribute('id')==='track-form'){
    const r=await api('track','POST',data);modal('Acompanhamento','<div class="notice">'+esc(r.protocol)+' · '+pill(r.status)+'</div><p>'+esc(r.response)+'</p>');
-  }else if(f.id==='connect-form'){
+  }else if(f.getAttribute('id')==='connect-form'){
    if(data.source===data.target)throw Error('Escolha dois componentes diferentes.');
    const r=state.records.find(x=>x.id===data.source);await api('records/map/'+encodeURIComponent(r.id),'PUT',{...r,links:[...new Set([...(r.links||'').split(',').filter(Boolean),data.target])].join(',')});close();await modulePage('map');mapView();tell('Conexão salva.');
-  }else if(f.id==='access-form'){
+  }else if(f.getAttribute('id')==='access-form'){
    const q=data.q.toLowerCase(),rs=state.records.filter(r=>[r.subject,r.document].some(v=>String(v||'').toLowerCase().includes(q)));overlay.querySelector('#access-results').innerHTML='<div class="stack" style="margin-top:12px">'+rs.slice(0,50).map(r=>'<div class="detail"><strong>'+esc(r.subject)+'</strong><span>'+esc(r.document)+' · '+esc(r.reason)+'</span>'+pill(r.status)+'</div>').join('')+'</div>';
-  }else if(f.id==='schedule-form'){
+  }else if(f.getAttribute('id')==='schedule-form'){
    await api('schedule','POST',{enabled:data.enabled==='1',interval_hours:Number(data.interval_hours)});close();tell('Agendamento salvo.');
-  }else if(f.id==='company-form'){
+  }else if(f.getAttribute('id')==='company-form'){
    await api('companies',data.id?'PUT':'POST',data);close();await companiesPage();tell('Empresa salva.');
-  }else if(f.id==='bulk-form'){
+  }else if(f.getAttribute('id')==='bulk-form'){
    const rows=state.records.filter(r=>selectedAssets.has(r.id)).map(r=>({...r,[data.field]:data.value}));
    const result=await api('bulk-assets','POST',{rows});close();await modulePage('assets');tell(result.count+' ativos atualizados.');
-  }else if(f.id==='restore-form'){
+  }else if(f.getAttribute('id')==='restore-form'){
    if(!data.recordId)throw Error('Selecione um registro.');
    const r=await api('backup','POST',{id:f.dataset.backup,apply:true,kind:data.kind,recordId:data.recordId});close();tell('Registro restaurado em '+r.elapsedMs+' ms.');
-  }else if(f.id==='export-form'){
+  }else if(f.getAttribute('id')==='export-form'){
    const k=data.kind;const rs=k==='audit'?(await api('audit')).rows:(await api('records/'+k)).rows;await api('export','POST',{kind:k});downloadReport(k,rs,data.format);close();tell('Relatório exportado.');
   }
  }catch(err){tell(err.message)}finally{if(submit)submit.disabled=false}
