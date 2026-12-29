@@ -1,4 +1,4 @@
-import {roles,orgs,modules,options,flows} from '../dist/config-v5.js';
+import {roles,orgs,modules,options,flows,usernames,demoPassword} from '../dist/config-v5.js';
 const enc=new TextEncoder();
 const now=()=>Date.now();
 const random=()=>crypto.randomUUID()+crypto.randomUUID();
@@ -28,7 +28,7 @@ function canRead(s,k){return allowed[s.role]?.includes(k)}
 function canWrite(s,k){return writes[s.role]?.includes(k)}
 async function log(db,s,action,kind,target){await run(db,'INSERT INTO audit VALUES (?,?,?,?,?,?,?,?)',crypto.randomUUID(),s.workspace,s.org,s.role,action,kind,target,now())}
 async function getSession(req,db){
- const token=(req.headers.get('Authorization')||'').replace(/^Bearer /,'');
+ const token=(req.headers.get('Authorization')||'').match(/^Bearer ([a-f0-9-]{72})$/)?.[1]||'';
  if(!token)fail(401,'Entre para continuar.');
  const s=await one(db,'SELECT * FROM sessions WHERE hash=? AND expires>?',await hash(token),now());
  if(!s)fail(401,'Sessão expirada. Entre novamente.');return s;
@@ -149,8 +149,8 @@ async function backupIndex(db,s,env,id){
 }
 function cors(req){
  const origin=req.headers.get('Origin')||'';let ok=false;
- try{const u=new URL(origin);ok=(u.protocol==='https:'&&(/^custevia[.\-]/.test(u.hostname)&&u.hostname.endsWith('.chatgpt.site'))) || (u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname));}catch{}
- return {'Access-Control-Allow-Origin':ok?origin:'https://custevia.boundlessanchovy32.chatgpt.site','Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Vary':'Origin','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+ try{const u=new URL(origin);ok=origin==='https://custevia.netlify.app'||(u.protocol==='https:'&&(/^custevia[.\-]/.test(u.hostname)&&u.hostname.endsWith('.chatgpt.site'))) || (u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname));}catch{}
+ return {...(ok?{'Access-Control-Allow-Origin':origin}:{}),'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Vary':'Origin','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 }
 export default {async scheduled(event,env){await scheduleRun(env.DB,env)},async fetch(req,env){
  const headers={...cors(req),'Content-Type':'application/json; charset=utf-8'};
@@ -164,10 +164,10 @@ export default {async scheduled(event,env){await scheduleRun(env.DB,env)},async 
   if(p[1]==='health')return reply({ok:!!(await one(db,'SELECT 1 AS ok'))});
   if(p[1]==='login'&&req.method==='POST'){
    await throttle(req,db,'login');const b=await body();
-   if(!roles[b.role]||b.password!=='Custevia@2026')fail(401,'Perfil ou senha inválidos.');
+   if(!Object.hasOwn(roles,b.role)||b.username!==usernames[b.role]||b.password!==demoPassword)fail(401,'Perfil ou senha inválidos.');
    let w;
    if(b.resume){const old=await getSession(new Request(req.url,{headers:{Authorization:'Bearer '+b.resume}}),db);w=await one(db,'SELECT * FROM workspaces WHERE id=?',old.workspace);}
-   else {if(!orgs[b.org])fail(401,'Organização inválida.');w=await createWorkspace(db)}
+   else {if(!Object.hasOwn(orgs,b.org))fail(401,'Organização inválida.');w=await createWorkspace(db)}
    const companies=await companyList(db,w.id);if(!companies[b.org])fail(401,'Organização inválida.');
    const token=random(),s={workspace:w.id,org:b.org,role:b.role};
    await run(db,'INSERT INTO sessions VALUES (?,?,?,?,?)',await hash(token),w.id,b.org,b.role,now()+8*3600000);
@@ -218,10 +218,11 @@ export default {async scheduled(event,env){await scheduleRun(env.DB,env)},async 
    await run(db,'UPDATE sessions SET org=? WHERE hash=?',b.org,s.hash);return reply({org:b.org});
   }
   if(p[1]==='dashboard'){
-   const counts={};for(const k of Object.keys(modules).filter(k=>k!=='audit'&&canRead(s,k))){
-    if(k==='documents'&&['employee','auditor'].includes(s.role)){counts[k]=(await filterRows(db,s,k,await rows(db,s,k))).length;continue}
-    const r=await one(db,'SELECT COUNT(*) AS n FROM ('+visibleSQL+')',s.org,k,s.workspace,s.workspace);counts[k]=r.n;
-   }
+   const counts={},kinds=Object.keys(modules).filter(k=>k!=='audit'&&canRead(s,k));
+   const counted=kinds.filter(k=>!(k==='documents'&&['employee','auditor'].includes(s.role)));
+   const totals=await db.batch(counted.map(k=>q(db,'SELECT COUNT(*) AS n FROM ('+visibleSQL+')',s.org,k,s.workspace,s.workspace)));
+   counted.forEach((k,i)=>counts[k]=totals[i].results[0].n);
+   if(kinds.includes('documents')&&!counted.includes('documents'))counts.documents=(await filterRows(db,s,'documents',await rows(db,s,'documents'))).length;
    const incidents=canRead(s,'incidents')?await rows(db,s,'incidents'):[];
    const policies=canRead(s,'policies')?await rows(db,s,'policies'):[];
    const requests=canRead(s,'requests')?await rows(db,s,'requests'):[];
@@ -280,6 +281,7 @@ export default {async scheduled(event,env){await scheduleRun(env.DB,env)},async 
    if(!r||r.status!=='Aprovado'||!r.due||!Number.isFinite(Date.parse(r.due))||Date.parse(r.due)>now()||!r.document||r.reason?.toLowerCase().includes('suspens'))fail(409,'Exige prazo vencido, aprovação e ausência de suspensão.');
    if(!await item(db,s,'documents',r.document))fail(404,'Documento não encontrado.');
    await db.batch([
+    q(db,'DELETE FROM versions WHERE workspace=? AND org=? AND kind=? AND target=?',s.workspace,s.org,'documents',r.document),
     q(db,'INSERT OR IGNORE INTO disposals VALUES (?,?,?,?,?)',s.workspace,s.org,'documents',r.document,now()),
     q(db,'INSERT INTO records VALUES (?,?,?,?,?,?,?) ON CONFLICT(workspace,org,kind,id) DO UPDATE SET data=excluded.data,deleted=1,updated=excluded.updated',s.workspace,s.org,'documents',r.document,'{}',1,now())
    ]);
