@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../worker/index.js';
+import {usernames} from '../dist/config-v5.js';
 import {makeDB} from './support.js';
 import {parseCSV} from '../dist/exports-v5.js';
 test('fluxos, isolamento, permissões, portal e recuperação',async()=>{
  const DB=makeDB(),env={DB,BACKUP_KEY:'ab'.repeat(32)};
  const call=async(path,method='GET',body,token)=>{
-  const r=await worker.fetch(new Request('https://api.test/api/'+path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})}),env);
+  const r=await worker.fetch(new Request('https://api.test/api/'+path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body?.role?{...body,username:usernames[body.role]}:body)}:{})}),env);
   return [r.status,await r.json()];
  };
  try{
@@ -44,7 +45,7 @@ test('CSV com delimitadores e aspas',()=>{
 test('retenção, descarte irreversível e recuperação seletiva',async()=>{
  const DB=makeDB(),env={DB,BACKUP_KEY:'cd'.repeat(32)};
  const call=async(path,body,token,method='POST')=>{
-  const r=await worker.fetch(new Request('https://api.test/api/'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(method==='GET'?{}:{body:JSON.stringify(body)})}),env);
+  const r=await worker.fetch(new Request('https://api.test/api/'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(method==='GET'?{}:{body:JSON.stringify(body?.role?{...body,username:usernames[body.role]}:body)})}),env);
   return [r.status,await r.json()];
  };
  try{
@@ -63,7 +64,7 @@ test('retenção, descarte irreversível e recuperação seletiva',async()=>{
 test('empresas e agendamento restritos ao espaço',async()=>{
  const DB=makeDB(),env={DB,BACKUP_KEY:'ab'.repeat(32)};
  const call=async(path,body,token,method='POST')=>{
-  const r=await worker.fetch(new Request('https://api.test/api/'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(method==='GET'?{}:{body:JSON.stringify(body)})}),env);
+  const r=await worker.fetch(new Request('https://api.test/api/'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(method==='GET'?{}:{body:JSON.stringify(body?.role?{...body,username:usernames[body.role]}:body)})}),env);
   return [r.status,await r.json()];
  };
  try{
@@ -82,7 +83,7 @@ test('empresas e agendamento restritos ao espaço',async()=>{
 test('regras de alertas e exercício de continuidade respeitam permissões',async()=>{
  const DB=makeDB(),env={DB,BACKUP_KEY:'ab'.repeat(32)};
  const call=async(path,body,token)=>{
-  const r=await worker.fetch(new Request('https://api.test/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)}),env);
+  const r=await worker.fetch(new Request('https://api.test/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body?.role?{...body,username:usernames[body.role]}:body)}),env);
   return [r.status,await r.json()];
  };
  try{
