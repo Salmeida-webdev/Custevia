@@ -1,1 +1,36 @@
 # Custevia
+
+Plataforma demonstrativa de governança de dados, privacidade e continuidade empresarial da LMX Soluções Digitais.
+
+## Arquitetura
+
+- Interface responsiva em HTML, CSS e JavaScript, publicada pelo ChatGPT Sites para homologação. A pasta `dist` também pode ser publicada como site estático no Netlify.
+- API Cloudflare Worker `custevia-api`, com banco D1 `custevia-production` na conta LMX.
+- Dados fictícios compartilhados somente para leitura e alterações isoladas por espaço de demonstração e organização. Cada novo login cria um espaço próprio. A troca de perfil pode manter esse espaço.
+- Backups demonstrativos criptografados com AES-GCM, verificação SHA-256 e restauração em memória isolada ou seletiva. O registro de descarte bloqueia a recuperação de documentos eliminados.
+- A chave BACKUP_KEY é um segredo do Worker. Não inclua segredos no repositório.
+- A configuração de exemplo prepara D1 e documenta a possibilidade de R2. A versão atual armazena o conteúdo demonstrativo no D1.
+
+## Acesso
+
+Selecione o perfil e a organização na tela de acesso. A senha pública da demonstração é `Custevia@2026`. O portal de titulares utiliza o convite mostrado no menu do perfil e gera um protocolo com código de acompanhamento.
+
+## Desenvolvimento local
+
+Requer Node.js 24.
+
+```sh
+npm test
+npm run check
+npm run dev
+```
+
+A prévia local usa SQLite em memória para emular D1 e abre em http://127.0.0.1:4173. Os dados locais são descartados ao encerrar. O gerador cria os lotes SQL de demonstração em `worker/seed-batches`.
+
+## Operação
+
+O esquema está em `worker/schema.sql`. A configuração de exemplo do Worker está em `worker/wrangler.example.jsonc`. A publicação do frontend requer atualizar a URL da API em `dist/app.js` e permitir a origem correspondente no CORS do Worker. A API deve receber os bindings DB e BACKUP_KEY.
+
+Os testes cobrem autenticação demonstrativa, isolamento, permissões, portal, criação e recuperação de cópias, descarte e operações em lote. Os registros não representam pessoas reais. O login público por perfil e senha compartilhada é exclusivo da demonstração. Para produção com dados reais, implementar identidade individual, autenticação forte, gestão de segredos e revisão independente de segurança e privacidade. Os indicadores não certificam conformidade jurídica.
+
+Desenvolvido por LMX Soluções Digitais/Segundo Almeida.

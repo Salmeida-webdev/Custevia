@@ -1,0 +1,250 @@
+import {roles,orgs,modules,labels,options,flows} from './config.js';
+import {icon,brand} from './icons.js';
+import {downloadReport,parseCSV} from './exports.js';
+const API=['localhost','127.0.0.1'].includes(location.hostname)?'/api':'https://custevia-api.lmxsds.workers.dev/api';
+const root=document.querySelector('#app'),overlay=document.querySelector('#overlay'),toast=document.querySelector('#toast');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const state={token:sessionStorage.getItem('custevia-token')||'',session:null,page:'home',records:[],filter:'',status:'',offset:0,selected:null,menu:false,dashboard:null};
+const selectedAssets=new Set();
+const access={
+ platform:Object.keys(modules),admin:Object.keys(modules).filter(k=>k!=='plans'),
+ dpo:['assets','map','processing','consents','requests','permissions','documents','retention','incidents','policies','controls','audit','departments','continuity'],
+ security:['assets','map','permissions','documents','events','alerts','incidents','credentials','backup','continuity','controls','audit','retention'],
+ employee:['assets','map','documents','permissions','requests','policies','consents','incidents'],
+ auditor:['assets','map','processing','consents','requests','permissions','documents','retention','events','alerts','incidents','credentials','backup','continuity','policies','controls','audit','departments']
+};
+const writable={platform:Object.keys(modules),admin:Object.keys(modules).filter(k=>!['plans','audit','events'].includes(k)),dpo:['assets','map','processing','consents','requests','permissions','documents','retention','incidents','policies','controls'],security:['map','permissions','events','alerts','incidents','credentials','backup','continuity','controls'],employee:['assets','permissions','requests','consents','incidents'],auditor:[]};
+const can=k=>writable[state.session?.role]?.includes(k);
+const fmt=n=>Number(n||0).toLocaleString('pt-BR');
+const footer=()=>'<footer class="footer"><span>Desenvolvido por LMX Soluções Digitais/Segundo Almeida</span><span>Custevia · DEMO</span></footer>';
+const btn=(label,act,ico='',cls='',extra='')=>'<button type="button" class="btn '+cls+'" data-action="'+act+'" '+extra+'>'+(ico?icon(ico,18):'')+esc(label)+'</button>';
+const pill=v=>'<span class="pill '+(/Crítica|Restrito|Revogado|Descartado/.test(v)?'bad':/Pendente|análise|Novo|Recebida|Alta|Solicitado/.test(v)?'warn':'')+'"><i class="dot"></i>'+esc(v||'Sem status')+'</span>';
+let timer;function tell(s){toast.textContent=s;clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',4000)}
+async function api(path,method='GET',body){
+ const r=await fetch(API+'/'+path,{method,headers:{...(state.token?{Authorization:'Bearer '+state.token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ let data;try{data=await r.json()}catch{throw Error('Resposta inválida da API.')}
+ if(!r.ok){if(r.status===401&&state.session){state.token='';state.session=null;sessionStorage.removeItem('custevia-token');location.hash='#login'}throw Error(data.error||'Falha na operação.')}return data;
+}
+function modal(title,body){overlay.innerHTML='<div class="overlay"><section class="modal" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="modal-head"><h3>'+esc(title)+'</h3><button class="iconbtn" data-action="close" aria-label="Fechar">'+icon('close')+'</button></div>'+body+'</section></div>';overlay.querySelector('input,select,button')?.focus()}
+function close(){overlay.innerHTML=''}
+function go(page){close();state.menu=false;location.hash='#'+page}
+function landing(){
+ root.innerHTML='<div class="landing"><header class="public-nav"><a href="#home" aria-label="Custevia">'+brand()+'</a><nav class="navlinks"><a href="#recursos">Recursos</a><a href="#portal">Portal do titular</a></nav><div class="actions">'+btn('Portal','portal','inbox','ghost')+btn('Acessar plataforma','login','lock','primary')+'</div></header><main><section class="hero"><div class="hero-copy"><div class="eyebrow">Governança de informações</div><h1>Proteção de dados com <span>visibilidade.</span></h1><p>Da classificação à recuperação, acompanhe o ciclo de vida das informações em uma plataforma de privacidade e continuidade empresarial.</p><div class="actions">'+btn('Explorar demonstração','login','grid','primary')+btn('Conhecer recursos','features','layers','ghost')+'</div></div></section><section class="section" id="recursos"><div class="section-head"><div><div class="eyebrow">A plataforma</div><h2>Uma visão integrada da operação</h2><p>Áreas conectadas para equipes de governança, segurança e auditoria.</p></div></div><div class="feature-grid">'+[
+ ['glass.webp','Inventário e privacidade','Classifique ativos, registre tratamentos e acompanhe solicitações dos titulares.','assets'],
+ ['operations.webp','Segurança operacional','Investigue eventos, revise acessos e conduza incidentes com histórico.','security'],
+ ['archive.webp','Continuidade e evidências','Crie cópias protegidas, teste a recuperação e organize políticas internas.','backup']
+ ].map(([img,title,desc])=>'<article class="feature"><img src="/assets/'+img+'" alt="" loading="lazy"><div class="feature-content"><div class="eyebrow">Custevia</div><h3>'+title+'</h3><p>'+desc+'</p></div></article>').join('')+'</div></section><section class="section"><div class="panel"><div class="eyebrow">Ambiente demonstrativo</div><h2>Explore com dados fictícios</h2><p>Escolha um perfil e uma organização para testar os fluxos. Cada nova sessão cria um espaço isolado.</p><div class="actions" style="margin-top:16px">'+btn('Entrar na demonstração','login','lock','primary')+btn('Solicitar dados','portal','inbox')+'</div></div></section></main>'+footer()+'</div>';
+}
+function login(){
+ const resume=!!state.session;
+ root.innerHTML='<div class="public-nav"><a href="#home">'+brand()+'</a>'+btn('Voltar ao início','home','grid','ghost')+'</div><main class="portal-wrap"><div class="panel stack"><div class="eyebrow">Acesso demonstrativo</div><h2>Entrar na Custevia</h2><p>Selecione o perfil para preencher as credenciais de demonstração.</p><form id="login-form" class="stack"><label class="field">Perfil<select name="role">'+Object.entries(roles).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label class="field">Senha demonstrativa<input name="password" type="password" autocomplete="current-password" value="Custevia@2026" required></label>'+(resume?'<label><input type="checkbox" name="resume" checked> Manter o espaço atual</label>':'')+'<button class="btn primary" type="submit">'+icon('lock')+' Entrar no painel</button></form><p class="notice">Credenciais públicas para teste. Não insira dados pessoais reais.</p></div></main>'+footer();
+}
+function portal(){
+ const invite=new URLSearchParams(location.hash.split('?')[1]||'').get('convite')||state.session?.invite||'';
+ root.innerHTML='<div class="public-nav"><a href="#home">'+brand()+'</a>'+btn('Início','home','grid','ghost')+'</div><main class="portal-wrap"><div class="page-head"><div><div class="eyebrow">Atendimento de privacidade</div><h2>Portal do titular</h2><p>Abra uma solicitação ou acompanhe seu protocolo.</p></div></div><div class="tabs">'+btn('Nova solicitação','portal-new','plus',state.portalTab!=='track'?'active':'')+btn('Acompanhar','portal-track','history',state.portalTab==='track'?'active':'')+'</div><div class="panel">'+(state.portalTab==='track'?'<form id="track-form" class="stack"><label class="field">Protocolo<input name="protocol" required></label><label class="field">Código de acompanhamento<input name="token" required></label><button class="btn primary">Consultar protocolo</button></form>':'<form id="portal-form" class="stack"><label class="field">Código de convite da organização<input name="invite" value="'+esc(invite)+'" required></label><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'" '+(state.session?.org===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="field">Tipo de solicitação<select name="type">'+['Confirmação','Consulta','Correção','Exclusão','Revogação','Portabilidade','Compartilhamento'].map(x=>'<option>'+x+'</option>').join('')+'</select></label><label class="field">Descrição demonstrativa<textarea name="notes" maxlength="2000"></textarea></label><button class="btn primary">Gerar protocolo</button></form>')+'</div><p class="notice">Use apenas informações fictícias. A verificação de identidade é simulada.</p></main>'+footer();
+}
+function shell(){
+ const s=state.session,groups={};for(const k of access[s.role]){const g=modules[k].group;(groups[g]??=[]).push(k)}
+ const nav='<button class="side-link '+(state.page==='dashboard'?'active':'')+'" data-action="navigate" data-page="dashboard">'+icon('grid')+' Visão geral</button>'+Object.entries(groups).map(([g,ks])=>'<div class="side-label">'+esc(g)+'</div>'+ks.map(k=>'<button class="side-link '+(state.page===k?'active':'')+'" data-action="navigate" data-page="'+k+'">'+icon(modules[k].icon,18)+esc(modules[k].name)+'</button>').join('')).join('')+'<div class="side-label">Análise</div><button class="side-link '+(state.page==='reports'?'active':'')+'" data-action="navigate" data-page="reports">'+icon('chart')+' Relatórios</button><button class="side-link" data-action="portal">'+icon('inbox')+' Portal do titular</button>';
+ root.innerHTML='<div class="shell '+(state.menu?'menu-open':'')+'"><div class="scrim" data-action="menu"></div><aside class="sidebar"><a href="#app/dashboard">'+brand(true)+'</a><nav>'+nav+'</nav></aside><div class="main"><header class="topbar"><button class="iconbtn mobile-menu" data-action="menu" aria-label="Abrir menu">'+icon('menu')+'</button><div class="crumb">Workspace / '+esc(state.page==='dashboard'?'Visão geral':modules[state.page]?.name||'Relatórios')+'</div><div class="top-actions">'+(s.role==='platform'?'<select id="org-switch" aria-label="Organização">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'" '+(s.org===k?'selected':'')+'>'+v+'</option>').join('')+'</select>':'<span class="pill neutral">'+icon('building',15)+esc(orgs[s.org])+'</span>')+'<button class="iconbtn" data-action="notifications" aria-label="Notificações">'+icon('bell')+'</button><button class="iconbtn" data-action="account" aria-label="Perfil">'+icon('users')+'</button></div></header><main class="content" id="content"><div class="loading">Carregando dados…</div></main>'+footer()+'</div></div>';
+}
+function content(html){const el=document.querySelector('#content');if(el)el.innerHTML=html}
+function miniRing(n,total){
+ const p=total?Math.min(100,100*n/total):0;
+ return '<svg class="spark" viewBox="0 0 50 36" aria-hidden="true"><circle cx="32" cy="18" r="13" fill="none" stroke="#34483b" stroke-width="4"/><circle cx="32" cy="18" r="13" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+(p*.817)+' 81.7" transform="rotate(-90 32 18)"/></svg>';
+}
+async function dashboard(){
+ const d=await api('dashboard');state.dashboard=d;const s=state.session;
+ const metrics=[['assets','Ativos classificados',d.counts.assets,'layers'],['requests','Solicitações pendentes',d.pendingRequests,'inbox'],['incidents','Incidentes em aberto',d.openIncidents,'alert'],['alerts','Alertas novos',d.alerts,'bell']].filter(([k])=>k in d.counts);
+ const risk=Object.entries(d.risk||{}),total=risk.reduce((a,[,v])=>a+v,0)||1,colors={'Baixa':'#50ce93','Média':'#e3b165','Alta':'#e88a57','Crítica':'#ec736b'};
+ let pos=0;const gradient=risk.map(([k,v])=>{let start=pos;pos+=100*v/total;return (colors[k]||'#72b9a5')+' '+start+'% '+pos+'%'}).join(',');
+ const deps=Object.entries(d.departments||{}).sort((a,b)=>b[1]-a[1]);const max=Math.max(1,...deps.map(x=>x[1]));
+ content('<div class="page-head"><div><div class="eyebrow">Workspace corporativo</div><h1>Visão geral</h1><p>'+esc(orgs[s.org])+' · '+esc(roles[s.role])+'</p></div>'+btn('Atualizar','refresh','refresh')+'</div><section class="dashboard-banner"><div class="eyebrow">Governança de dados</div><h2>Panorama da organização</h2><p>Indicadores atualizados a partir dos registros disponíveis para seu perfil.</p></section><div class="metric-grid">'+metrics.map(([k,l,n,i])=>'<button class="metric" data-action="navigate" data-page="'+k+'"><div class="metric-top"><span class="ico">'+icon(i)+'</span>'+miniRing(n,d.counts[k])+'</div><strong>'+fmt(n)+'</strong><label>'+l+'</label></button>').join('')+'</div><div class="dash-grid"><section class="panel"><div class="panel-head"><h3>Ativos por departamento</h3>'+icon('chart')+'</div>'+(deps.length?deps.map(([k,v])=>'<button class="bar-row bar-button" data-action="filter-nav" data-page="assets" data-filter="'+esc(k)+'"><span>'+esc(k)+'</span><div class="track"><i style="width:'+100*v/max+'%"></i></div><b>'+v+'</b></button>').join(''):'<p>Sem dados disponíveis para este perfil.</p>')+'</section><section class="panel"><div class="panel-head"><h3>Severidade dos incidentes</h3>'+btn('Ver','navigate','target','ghost','data-page="incidents"')+'</div><div class="ring-wrap"><div class="ring" style="background:'+(gradient?'conic-gradient('+gradient+')':'#29372f')+'"><div class="ring-inner"><strong>'+fmt(risk.reduce((a,x)=>a+x[1],0))+'</strong><span class="muted">Registros</span></div></div><div class="legend">'+risk.map(([k,v])=>'<span><i class="dot" style="color:'+colors[k]+'"></i>'+esc(k)+' · '+v+'</span>').join('')+'</div></div></section></div><div class="dash-grid"><section class="panel"><div class="panel-head"><h3>Incidentes recentes</h3>'+(access[s.role].includes('incidents')?btn('Ver todos','navigate','activity','ghost','data-page="incidents"'):'')+'</div>'+activity(d.incidents,'incidents')+'</section><section class="panel"><div class="panel-head"><h3>Controles e privacidade</h3>'+((access[s.role].includes('controls'))?btn('Ver','navigate','shield','ghost','data-page="controls"'):'')+'</div><div class="ring-wrap"><div class="ring" style="background:conic-gradient(#35d493 '+d.controlRate+'%,#29372f 0)"><div class="ring-inner"><strong>'+d.controlRate+'%</strong><span class="muted">Controles</span></div></div><div class="legend"><span>'+fmt(d.personal)+' ativos pessoais</span><span>'+fmt(d.sensitive)+' ativos sensíveis</span><span>'+fmt(d.pendingPolicies)+' políticas pendentes</span></div></div></section></div>');
+}
+function activity(rs,k){return rs?.length?rs.map(r=>'<div class="activity-row"><span class="ico">'+icon(modules[k].icon)+'</span><div><strong>'+esc(r.name)+'</strong><p>'+esc(r.department||'Organização')+'</p></div><button class="iconbtn" data-action="navigate" data-page="'+k+'" aria-label="Abrir módulo">'+icon('eye',17)+'</button></div>').join(''):'<p>Sem registros disponíveis.</p>'}
+async function modulePage(k){
+ selectedAssets.clear();
+ if(k==='audit'){const d=await api('audit');state.records=d.rows.map(r=>({id:r.id,name:r.action,department:r.kind,status:'Registrado',date:new Date(r.at).toLocaleString('pt-BR'),owner:r.actor,description:r.target}));}
+ else {const d=await api('records/'+k);state.records=d.rows;}
+ state.filter=state.pendingFilter?.kind===k?state.pendingFilter.value:'';state.pendingFilter=null;state.status='';state.offset=0;renderModule(k);
+}
+function renderModule(k){
+ const m=modules[k],actions=(can(k)&&k!=='audit'?btn('Novo registro','create','plus','primary'):'')+(k==='assets'&&can(k)?btn('Importar CSV','import','download')+(state.session.role!=='employee'?btn('Editar em lote','bulk','edit'):''):'')+(k==='retention'&&['platform','admin','dpo'].includes(state.session.role)?btn('Verificar vencimentos','retention-check','clock'):'')+(['alerts','events'].includes(k)&&can('alerts')?btn('Simular evento','simulate','activity'):'')+(k==='backup'&&can(k)?btn('Criar backup','backup-create','database','primary')+btn('Cópias e exercícios','backup-list','history'):'')+(k==='permissions'?btn('Consultar acessos','access-view','key'):'')+(k==='map'?btn('Mapa visual','map-view','network'):'');
+ content('<div class="page-head"><div><div class="eyebrow">'+esc(m.group)+'</div><h1>'+esc(m.name)+'</h1><p>'+fmt(state.records.length)+' registros disponíveis</p></div><div class="actions">'+actions+'</div></div>'+(k==='backup'?'<div class="notice">As cópias são criptografadas e verificadas na recuperação. Exercícios são registrados em Continuidade.</div>':'')+'<div class="toolbar"><label class="search">'+icon('search',19)+'<input id="filter" placeholder="Pesquisar registros" aria-label="Pesquisar registros" value="'+esc(state.filter)+'"></label><select id="status-filter" aria-label="Filtrar status"><option value="">Todos os status</option>'+[...new Set(state.records.map(r=>r.status).filter(Boolean))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select>'+btn('Exportar','export','download')+'</div><div id="module-results"></div>');renderCards(k);
+}
+function renderCards(k){
+ let rs=state.records.filter(r=>(!state.status||r.status===state.status)&&JSON.stringify(r).toLocaleLowerCase().includes(state.filter.toLocaleLowerCase()));
+ const total=rs.length;rs=rs.slice(0,state.offset+24);
+ const el=document.querySelector('#module-results');if(!el)return;
+ el.innerHTML=rs.length?'<div class="record-grid">'+rs.map(r=>'<article class="record"><div class="record-top"><span class="ico">'+icon(modules[k].icon)+'</span>'+pill(r.status)+(k==='assets'&&can(k)&&state.session.role!=='employee'?'<input type="checkbox" aria-label="Selecionar ativo" data-asset-check="'+esc(r.id)+'" '+(selectedAssets.has(r.id)?'checked':'')+'>':'')+'</div><h3>'+esc(r.name)+'</h3><p>'+esc(r.description||r.purpose||r.reason||r.plan||r.notes||r.type||modules[k].singular)+'</p><div class="record-meta">'+[r.department,r.classification,r.severity,r.expires].filter(Boolean).map(v=>'<span class="tag">'+esc(v)+'</span>').join('')+'</div><div class="record-bottom"><span class="muted" style="font-size:13px">'+esc(r.owner||'')+'</span>'+btn('Abrir','detail','eye','ghost','data-id="'+esc(r.id)+'"')+'</div></article>').join('')+'</div>'+(total>rs.length?'<div class="actions" style="margin-top:16px">'+btn('Carregar mais','more','plus')+'<span class="muted">'+rs.length+' de '+total+'</span></div>':''):'<div class="empty"><h3>Nenhum registro encontrado</h3><p>Ajuste os filtros ou crie um registro, se autorizado.</p></div>';
+}
+function formField(f,v='',k=''){
+ let opts=f==='status'&&flows[k]?flows[k]:f==='role'?Object.keys(roles):options[f];
+ const attr=' name="'+esc(f)+'"';
+ let input=opts?'<select'+attr+'>'+['',...opts].map(x=>'<option value="'+esc(x)+'" '+(String(v)===String(x)?'selected':'')+'>'+esc(f==='role'?(roles[x]||'Selecione'):x||'Selecione')+'</option>').join('')+'</select>':['content','description','notes','plan','evidence','decisions','reason','controls','risks'].includes(f)?'<textarea'+attr+' maxlength="6000">'+esc(v)+'</textarea>':'<input'+attr+' '+(['due','expires','date'].includes(f)?'type="date"':'type="text"')+' value="'+esc(String(v).match(/^\d{4}-\d{2}-\d{2}T/)?String(v).slice(0,10):v)+'">';
+ return '<label class="field '+(['content','description','notes','plan','evidence'].includes(f)?'full':'')+'">'+esc(labels[f]||f)+input+'</label>';
+}
+function editor(k,r={}){
+ const fields=modules[k].fields.filter(f=>!['x','y'].includes(f));
+ modal((r.id?'Editar ':'Cadastrar ')+modules[k].singular,'<form id="record-form" data-kind="'+k+'" data-id="'+esc(r.id||'')+'"><div class="form-grid"><label class="field full">Nome<input name="name" required maxlength="160" value="'+esc(r.name||'')+'"></label>'+fields.map(f=>formField(f,r[f]??(f==='status'?(flows[k]?.[0]||'Ativo'):''),k)).join('')+'</div><div class="modal-actions">'+btn('Cancelar','close','','ghost')+'<button class="btn primary" type="submit">Salvar registro</button></div></form>');
+}
+async function detail(k,id){
+ let r=state.records.find(x=>x.id===id);if(!r)return;
+ if(k==='documents')r=await api('records/'+k+'/'+encodeURIComponent(id));
+ state.selected=r;
+ const fields=modules[k].fields.length?modules[k].fields:['description','owner','date','status','department'];
+ let actions=(can(k)&&k!=='audit'&&state.session.role!=='employee'?btn('Editar','edit','edit','primary'):'');
+ if(k==='retention'&&can(k))actions+=btn('Executar descarte','dispose','clock');
+ if(k==='credentials'&&can(k))actions+=btn('Rotacionar','rotate','refresh');
+ if(k==='policies'&&state.session.role!=='auditor'&&r.status==='Publicado')actions+=btn('Registrar aceite','accept','check');
+ if(['documents','policies','incidents','requests','permissions','alerts','credentials','retention'].includes(k))actions+=btn('Histórico','versions','history');
+ if(['platform','admin','dpo'].includes(state.session.role)&&!['documents','audit'].includes(k)&&can(k))actions+=btn('Excluir','delete','close','danger');
+ modal(r.name,'<div class="details">'+fields.filter(f=>r[f]).map(f=>'<div class="detail"><span>'+esc(labels[f]||f)+'</span><strong>'+esc(r[f])+'</strong></div>').join('')+'</div><div class="modal-actions">'+actions+'</div>');
+}
+function mapView(){
+ const cols=innerWidth<600?2:3;
+ const rs=state.records.slice(0,12),positions=rs.map((r,i)=>({x:r.x!==undefined?Number(r.x):5+(i%cols)*(cols===2?48:32),y:r.y!==undefined?Number(r.y):5+Math.floor(i/cols)*(cols===2?15:23)}));
+ const edges=rs.map((r,i)=>String(r.links||'').split(',').map(id=>rs.findIndex(v=>v.id===id.trim())).filter(j=>j>=0).map(j=>'<line x1="'+(positions[i].x+6)+'%" y1="'+(positions[i].y+6)+'%" x2="'+(positions[j].x+6)+'%" y2="'+(positions[j].y+6)+'%" stroke="#43ba7d" stroke-width="2"/>').join('')).join('');
+ modal('Mapa visual de dados','<p>Arraste os componentes para reorganizar. Selecione uma conexão para vincular componentes.</p><div class="map-board" id="map-board" style="margin-top:12px;min-height:'+(cols===2?640:420)+'px"><svg>'+edges+'</svg>'+rs.map((r,i)=>'<button class="map-node" data-node="'+esc(r.id)+'" style="left:'+positions[i].x+'%;top:'+positions[i].y+'%">'+icon('network',16)+' '+esc(r.name)+'</button>').join('')+'</div><div class="modal-actions">'+(can('map')?btn('Conectar componentes','connect','network','primary'):'')+btn('Fechar','close','','ghost')+'</div>');
+ const board=overlay.querySelector('#map-board');
+ board.querySelectorAll('[data-node]').forEach(el=>{
+  let start=null,moved=false;el.addEventListener('pointerdown',e=>{if(!can('map'))return;start={x:e.clientX,y:e.clientY,l:el.offsetLeft,t:el.offsetTop};moved=false;el.setPointerCapture(e.pointerId)});
+  el.addEventListener('pointermove',e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){el.style.left=Math.max(0,Math.min(board.clientWidth-el.offsetWidth,start.l+dx))+'px';el.style.top=Math.max(0,Math.min(board.clientHeight-el.offsetHeight,start.t+dy))+'px'}});
+  el.addEventListener('pointerup',async()=>{if(!start)return;start=null;if(!moved)return;try{const r=state.records.find(x=>x.id===el.dataset.node);await api('records/map/'+encodeURIComponent(r.id),'PUT',{...r,x:String(100*el.offsetLeft/board.clientWidth),y:String(100*el.offsetTop/board.clientHeight)});r.x=String(100*el.offsetLeft/board.clientWidth);r.y=String(100*el.offsetTop/board.clientHeight);tell('Posição salva.');mapView()}catch(e){tell(e.message)}});
+  el.addEventListener('click',()=>{if(!moved){close();detail('map',el.dataset.node)}moved=false});
+ });
+}
+function connect(){
+ const opts=state.records.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join('');
+ modal('Conectar componentes','<form id="connect-form" class="stack"><label class="field">Origem<select name="source">'+opts+'</select></label><label class="field">Destino<select name="target">'+opts+'</select></label><button class="btn primary">Salvar conexão</button></form>');
+}
+function accessView(){
+ modal('Consulta de acessos','<form id="access-form" class="stack"><label class="field">Pesquisar colaborador ou ID do documento<input name="q" required placeholder="Colaborador ou documents-1-0"></label><button class="btn primary">Consultar</button></form><div id="access-results"></div>');
+}
+function exportModal(k=state.page){
+ modal('Exportar relatório','<form id="export-form" class="stack"><label class="field">Módulo<select name="kind">'+access[state.session.role].map(x=>'<option value="'+x+'" '+(x===k?'selected':'')+'>'+esc(modules[x].name)+'</option>').join('')+'</select></label><label class="field">Formato<select name="format"><option value="pdf">PDF</option><option value="xlsx">Excel</option><option value="csv">CSV</option></select></label><button class="btn primary">Baixar relatório</button></form>');
+}
+function reports(){
+ content('<div class="page-head"><div><div class="eyebrow">Análise</div><h1>Relatórios</h1><p>Exporte evidências conforme seu perfil de acesso.</p></div></div><div class="record-grid">'+access[state.session.role].map(k=>'<article class="record"><span class="ico">'+icon(modules[k].icon)+'</span><h3>'+esc(modules[k].name)+'</h3><p>Relatório consolidado dos registros disponíveis.</p><div class="record-bottom">'+btn('Exportar','export-kind','download','ghost','data-kind="'+k+'"')+'</div></article>').join('')+'</div>');
+}
+async function refresh(){
+ const p=location.hash.slice(1)||'home';
+ if(p==='home'||p==='recursos'){state.page='home';landing();if(p==='recursos')document.querySelector('#recursos')?.scrollIntoView();return}
+ if(p==='login'){state.page='login';login();return}
+ if(p.startsWith('portal')){state.page='portal';portal();return}
+ if(p.startsWith('app/')){
+  if(!state.session){go('login');return}
+  let k=p.split('/')[1]||'dashboard';if(!['dashboard','reports',...access[state.session.role]].includes(k))k='dashboard';
+  state.page=k;state.menu=false;shell();
+  try{if(k==='dashboard')await dashboard();else if(k==='reports')reports();else await modulePage(k)}catch(e){content('<div class="notice">'+esc(e.message)+'</div>'+btn('Tentar novamente','refresh','refresh'))}
+  return
+ }
+}
+window.addEventListener('hashchange',()=>refresh());
+document.addEventListener('input',e=>{if(e.target.id==='filter'){state.filter=e.target.value;state.offset=0;renderCards(state.page)}});
+document.addEventListener('change',async e=>{
+ if(e.target.dataset.assetCheck){const id=e.target.dataset.assetCheck;if(e.target.checked)selectedAssets.add(id);else selectedAssets.delete(id)}
+ if(e.target.id==='status-filter'){state.status=e.target.value;state.offset=0;renderCards(state.page)}
+ if(e.target.id==='org-switch'){try{await api('switch','POST',{org:e.target.value});state.session.org=e.target.value;await refresh();tell('Organização alterada.')}catch(err){tell(err.message)}}
+ if(e.target.id==='csv-file')await importCSV(e.target.files[0]);
+});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,k=state.page;
+ try{
+  if(a==='close')close();
+  else if(a==='home')go('home');
+  else if(a==='login')go('login');
+  else if(a==='portal'){state.portalTab='new';go('portal');if(location.hash==='#portal')portal()}
+  else if(a==='features')go('recursos');
+  else if(a==='portal-new'||a==='portal-track'){state.portalTab=a==='portal-track'?'track':'new';portal()}
+  else if(a==='navigate')go('app/'+b.dataset.page);
+  else if(a==='filter-nav'){state.pendingFilter={kind:b.dataset.page,value:b.dataset.filter};go('app/'+b.dataset.page)}
+  else if(a==='menu'){state.menu=!state.menu;document.querySelector('.shell')?.classList.toggle('menu-open',state.menu)}
+  else if(a==='refresh')await refresh();
+  else if(a==='more'){state.offset+=24;renderCards(k)}
+  else if(a==='create')editor(k);
+  else if(a==='detail')await detail(k,b.dataset.id);
+  else if(a==='edit')editor(k,state.selected);
+  else if(a==='delete'){if(confirm('Excluir este registro demonstrativo?')){await api('records/'+k+'/'+encodeURIComponent(state.selected.id),'DELETE');close();await modulePage(k);tell('Registro excluído.')}}
+  else if(a==='dispose'){if(confirm('Executar o descarte autorizado deste documento?')){await api('dispose','POST',{id:state.selected.id});close();await modulePage(k);tell('Descarte registrado.')}}
+  else if(a==='rotate'){await api('rotate','POST',{id:state.selected.id});close();await modulePage(k);tell('Rotação registrada.')}
+  else if(a==='accept'){await api('accept','POST',{id:state.selected.id});close();tell('Aceite registrado.')}
+  else if(a==='versions'){const d=await api('versions/'+k+'/'+encodeURIComponent(state.selected.id));modal('Histórico de versões',d.rows.length?d.rows.map(r=>'<div class="detail"><span>'+new Date(r.at).toLocaleString('pt-BR')+'</span><strong>'+esc(JSON.parse(r.data).status||'Versão anterior')+'</strong><details><summary>Ver registro</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(JSON.stringify(JSON.parse(r.data),null,2))+'</pre></details></div>').join(''):'<p>Sem versões anteriores registradas.</p>')}
+  else if(a==='bulk'){
+   if(!selectedAssets.size)throw Error('Selecione ativos nos cartões primeiro.');
+   modal('Editar ativos selecionados','<form id="bulk-form" class="stack"><p>'+selectedAssets.size+' ativos selecionados.</p><label class="field">Campo<select name="field"><option value="classification">Classificação</option><option value="department">Departamento</option><option value="status">Status</option></select></label><label class="field">Novo valor<input name="value" required></label><button class="btn primary">Aplicar alteração</button></form>');
+  }
+  else if(a==='retention-check'){const r=await api('retention-check','POST',{});tell(r.archived+' documentos arquivados.');await modulePage('retention')}
+  else if(a==='simulate'){await api('simulate','POST',{});tell('Evento e alerta sintéticos criados.');await refresh()}
+  else if(a==='backup-create'){const d=await api('backup','POST',{action:'create'});tell('Backup criptografado criado.');await backupModal(d.id);await modulePage('backup')}
+  else if(a==='backup-list')await backupModal();
+  else if(a==='restore-select'){
+   const index=await api('backup-index','POST',{id:b.dataset.id});state.restoreIndex=index;
+   modal('Restauração seletiva','<form id="restore-form" class="stack" data-backup="'+esc(b.dataset.id)+'"><label class="field">Módulo<select name="kind" id="restore-kind">'+Object.keys(index).map(k=>'<option value="'+k+'">'+esc(modules[k].name)+'</option>').join('')+'</select></label><label class="field">Registro<select name="recordId" id="restore-record"></select></label><p class="notice">A restauração substitui o registro selecionado. Documentos descartados permanecem bloqueados.</p><button class="btn primary">Restaurar selecionado</button></form>');
+   restoreOptions();
+  }
+  else if(a==='restore'){const d=await api('backup','POST',{id:b.dataset.id});modal('Resultado da recuperação','<div class="details">'+Object.entries(d).map(([f,v])=>'<div class="detail"><span>'+esc(({elapsedMs:'Tempo em ms',dataGapMs:'Intervalo em ms',recovered:'Recuperados',skipped:'Descartados preservados',inconsistent:'Inconsistências',mode:'Modo',status:'Status',date:'Data',backup:'Backup'})[f]||f)+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>')}
+  else if(a==='map-view')mapView();
+  else if(a==='connect')connect();
+  else if(a==='access-view')accessView();
+  else if(a==='export'||a==='export-kind')exportModal(b.dataset.kind||k);
+  else if(a==='import')modal('Importar inventário CSV','<p>Use cabeçalhos name, department, classification e os demais campos do inventário.</p><label class="field">Arquivo CSV<input type="file" id="csv-file" accept=".csv,text/csv"></label>');
+  else if(a==='notifications'){const d=await api('dashboard');modal('Notificações internas','<div class="stack">'+[['requests','Solicitações pendentes',d.pendingRequests],['incidents','Incidentes em aberto',d.openIncidents],['alerts','Alertas novos',d.alerts]].filter(([x])=>x in d.counts).map(([x,l,n])=>'<button class="btn" data-action="navigate" data-page="'+x+'">'+icon(modules[x].icon)+' '+l+' · '+fmt(n)+'</button>').join('')+'</div>')}
+  else if(a==='account')modal('Seu perfil','<div class="stack"><h3>'+esc(roles[state.session.role])+'</h3><p>'+esc(orgs[state.session.org])+'</p><div class="notice">Convite do portal para este espaço<br><strong>'+esc(state.session.invite)+'</strong></div><div class="actions">'+btn('Trocar perfil','login','users')+(['platform','admin'].includes(state.session.role)?btn('Restaurar demonstração','reset','refresh','danger'):'')+btn('Sair','logout','logout')+'</div></div>');
+  else if(a==='reset'){if(confirm('Restaurar os dados fictícios desta organização no seu espaço? As alterações locais serão removidas.')){await api('reset','POST',{});close();go('app/dashboard');tell('Demonstração restaurada.')}}
+  else if(a==='logout'){await api('logout','POST',{});state.token='';state.session=null;sessionStorage.removeItem('custevia-token');go('home')}
+  else if(a==='copy-token'){await navigator.clipboard.writeText(b.dataset.value);tell('Copiado.')}
+ }catch(err){tell(err.message)}
+});
+async function backupModal(id){
+ const d=await api('backups');modal('Cópias de segurança',d.rows.length?'<div class="stack">'+d.rows.map(r=>'<div class="detail"><strong>'+new Date(r.created).toLocaleString('pt-BR')+'</strong><span>'+esc(r.id)+'</span><div class="actions">'+btn('Testar recuperação','restore','repeat','','data-id="'+esc(r.id)+'"')+btn('Restaurar registro','restore-select','database','','data-id="'+esc(r.id)+'"')+'</div></div>').join('')+'</div>':'<p>Nenhuma cópia criada neste espaço.</p>');
+}
+function restoreOptions(){
+ const kind=overlay.querySelector('#restore-kind')?.value,select=overlay.querySelector('#restore-record');
+ if(select)select.innerHTML=(state.restoreIndex?.[kind]||[]).map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join('');
+}
+document.addEventListener('change',e=>{if(e.target.id==='restore-kind')restoreOptions()});
+document.addEventListener('submit',async e=>{
+ const f=e.target;if(!['login-form','record-form','portal-form','track-form','connect-form','access-form','export-form','restore-form','bulk-form'].includes(f.id))return;e.preventDefault();
+ const data=Object.fromEntries(new FormData(f));const submit=f.querySelector('[type=submit],button:not([type])');if(submit)submit.disabled=true;
+ try{
+  if(f.id==='login-form'){
+   if(data.resume&&state.token)data.resume=state.token;else delete data.resume;
+   const r=await api('login','POST',data);state.token=r.token;sessionStorage.setItem('custevia-token',r.token);state.session={role:r.role,org:r.org,invite:r.invite};go('app/dashboard');
+  }else if(f.id==='record-form'){
+   const k=f.dataset.kind,id=f.dataset.id;if(id&&k==='map'){data.x=state.selected?.x;data.y=state.selected?.y}await api('records/'+k+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',data);close();await modulePage(k);tell('Registro salvo.');
+  }else if(f.id==='portal-form'){
+   const r=await api('portal','POST',data);modal('Solicitação recebida','<p>Guarde o protocolo e o código para consultar o andamento.</p><div class="notice"><strong>'+esc(r.protocol)+'</strong><br><span style="overflow-wrap:anywhere">'+esc(r.token)+'</span></div>'+btn('Copiar dados','copy-token','file','','data-value="'+esc(r.protocol+' '+r.token)+'"'));f.reset();
+  }else if(f.id==='track-form'){
+   const r=await api('track','POST',data);modal('Acompanhamento','<div class="notice">'+esc(r.protocol)+' · '+pill(r.status)+'</div><p>'+esc(r.response)+'</p>');
+  }else if(f.id==='connect-form'){
+   if(data.source===data.target)throw Error('Escolha dois componentes diferentes.');
+   const r=state.records.find(x=>x.id===data.source);await api('records/map/'+encodeURIComponent(r.id),'PUT',{...r,links:[...new Set([...(r.links||'').split(',').filter(Boolean),data.target])].join(',')});close();await modulePage('map');mapView();tell('Conexão salva.');
+  }else if(f.id==='access-form'){
+   const q=data.q.toLowerCase(),rs=state.records.filter(r=>[r.subject,r.document].some(v=>String(v||'').toLowerCase().includes(q)));overlay.querySelector('#access-results').innerHTML='<div class="stack" style="margin-top:12px">'+rs.slice(0,50).map(r=>'<div class="detail"><strong>'+esc(r.subject)+'</strong><span>'+esc(r.document)+' · '+esc(r.reason)+'</span>'+pill(r.status)+'</div>').join('')+'</div>';
+  }else if(f.id==='bulk-form'){
+   const rows=state.records.filter(r=>selectedAssets.has(r.id)).map(r=>({...r,[data.field]:data.value}));
+   const result=await api('bulk-assets','POST',{rows});close();await modulePage('assets');tell(result.count+' ativos atualizados.');
+  }else if(f.id==='restore-form'){
+   if(!data.recordId)throw Error('Selecione um registro.');
+   const r=await api('backup','POST',{id:f.dataset.backup,apply:true,kind:data.kind,recordId:data.recordId});close();tell('Registro restaurado em '+r.elapsedMs+' ms.');
+  }else if(f.id==='export-form'){
+   const k=data.kind;const rs=k==='audit'?(await api('audit')).rows:(await api('records/'+k)).rows;await api('export','POST',{kind:k});downloadReport(k,rs,data.format);close();tell('Relatório exportado.');
+  }
+ }catch(err){tell(err.message)}finally{if(submit)submit.disabled=false}
+});
+async function importCSV(file){
+ if(!file)return;
+ try{
+  const rs=parseCSV(await file.text());if(!rs.length||rs.length>100)throw Error('Importe de 1 a 100 registros por vez.');
+  if(rs.some(r=>!r.name?.trim()))throw Error('Todos os registros precisam do campo name.');
+  const result=await api('bulk-assets','POST',{rows:rs});const done=result.count;
+  close();await modulePage('assets');tell(done+' registros importados.');
+ }catch(e){tell(e.message+' Confira os registros já importados antes de repetir.')}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+async function init(){
+ if(state.token){try{state.session=await api('session')}catch{state.token='';sessionStorage.removeItem('custevia-token')}}
+ await refresh();
+}
+init().catch(e=>tell(e.message));

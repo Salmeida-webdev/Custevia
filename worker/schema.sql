@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS workspaces (id TEXT PRIMARY KEY, invite TEXT UNIQUE NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, workspace TEXT NOT NULL, org TEXT NOT NULL, role TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires);
+CREATE TABLE IF NOT EXISTS records (workspace TEXT NOT NULL, org TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL, PRIMARY KEY(workspace,org,kind,id));
+CREATE INDEX IF NOT EXISTS records_lookup ON records(org,kind,workspace,deleted);
+CREATE TABLE IF NOT EXISTS audit (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, org TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS audit_lookup ON audit(workspace,org,at DESC);
+CREATE TABLE IF NOT EXISTS requests (protocol TEXT PRIMARY KEY, workspace TEXT NOT NULL, org TEXT NOT NULL, token_hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS backups (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, org TEXT NOT NULL, created INTEGER NOT NULL, iv TEXT NOT NULL, ciphertext TEXT NOT NULL, digest TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS disposals (workspace TEXT NOT NULL, org TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(workspace,org,kind,id));
+CREATE TABLE IF NOT EXISTS throttle (key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS versions (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, org TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS versions_lookup ON versions(workspace,org,kind,target,at DESC);
+CREATE TABLE IF NOT EXISTS acknowledgements (workspace TEXT NOT NULL, org TEXT NOT NULL, target TEXT NOT NULL, actor TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(workspace,org,target,actor));

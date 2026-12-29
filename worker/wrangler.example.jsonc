@@ -1,0 +1,8 @@
+{
+  "name": "custevia-api",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [{"binding":"DB","database_name":"custevia-production","database_id":"092482e8-f96a-45c8-bc31-5151a433cc96"}]
+  // BACKUP_KEY é um secret de 32 bytes em hexadecimal.
+  // Para arquivos futuros, adicionar um binding R2 após criar o bucket.
+}
