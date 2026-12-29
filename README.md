@@ -5,7 +5,7 @@ Plataforma demonstrativa de governança de dados, privacidade e continuidade emp
 ## Arquitetura
 
 - Interface responsiva em HTML, CSS e JavaScript, publicada pelo ChatGPT Sites para homologação. A pasta `dist` também pode ser publicada como site estático no Netlify.
-- API Cloudflare Worker `custevia-api`, com banco D1 `custevia-production` na conta LMX.
+- API Cloudflare Worker `custevia-api`, com banco D1 `custevia-production` na conta Cloudflare autorizada.
 - Dados fictícios compartilhados somente para leitura e alterações isoladas por espaço de demonstração e organização. Cada novo login cria um espaço próprio. A troca de perfil pode manter esse espaço.
 - Cadastro e edição de empresas e planos pelo administrador da plataforma, com isolamento por espaço.
 - Agendamento opcional de backups diários ou semanais. O Worker verifica uma tarefa vencida por hora.
@@ -15,7 +15,7 @@ Plataforma demonstrativa de governança de dados, privacidade e continuidade emp
 
 ## Acesso
 
-Selecione o perfil e a organização na tela de acesso. A senha pública da demonstração é `Custevia@2026`. O portal de titulares utiliza o convite mostrado no menu do perfil e gera um protocolo com código de acompanhamento.
+Selecione o perfil e a organização na tela de acesso. O login e a senha são preenchidos automaticamente ao selecionar o perfil. A senha pública da demonstração é `Custevia@2026`. O portal de titulares utiliza o convite mostrado no menu do perfil e gera um protocolo com código de acompanhamento.
 
 ## Desenvolvimento local
 
@@ -32,7 +32,7 @@ A prévia local usa SQLite em memória para emular D1 e abre em http://127.0.0.1
 
 ## Operação
 
-O esquema está em `worker/schema.sql`. A configuração de exemplo do Worker está em `worker/wrangler.example.jsonc`. A publicação do frontend requer atualizar a URL da API em `dist/app-v7.js` e permitir a origem correspondente no CORS do Worker. A API deve receber os bindings DB e BACKUP_KEY.
+O esquema está em `worker/schema.sql`. A configuração de exemplo do Worker está em `worker/wrangler.example.jsonc`. A publicação do frontend requer atualizar a URL da API em `dist/app-v9.js` e permitir a origem correspondente no CORS do Worker. A API deve receber os bindings DB e BACKUP_KEY.
 
 O cron do Worker usa a expressão `0 * * * *`. Os agendamentos ficam desativados até serem habilitados no painel de Recuperação.
 
@@ -43,3 +43,11 @@ Desenvolvido por LMX Soluções Digitais/Segundo Almeida.
 ## Interface
 
 A marca é aplicada em PNG transparente. Os cartões usam 24 fotografias editoriais otimizadas em WebP com proporção fixa. A entrada renderiza os perfis localmente, com tempo máximo para requisições e cache de leitura por sessão. Execute `npm run build` após alterar os arquivos de interface.
+
+## Publicação Netlify
+
+Use `npm run build` e publique a pasta `dist`. Os cabeçalhos em `dist/_headers` aplicam CSP com hashes de integridade e `strict-dynamic` aos scripts estáticos. Os hashes são recalculados durante o build.
+
+O Worker deve receber o binding D1 `DB` e o segredo `BACKUP_KEY` de 32 bytes em hexadecimal. A origem permitida é https://custevia.netlify.app. As tarefas agendadas usam o cron horário. A conta de destino contém o banco `custevia-production`.
+
+Os dados iniciais são carregados uma vez com os lotes gerados por `npm run seed`. Os lotes são idempotentes. Não execute a carga em cada publicação.

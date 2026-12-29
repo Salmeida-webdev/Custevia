@@ -4,3 +4,7 @@ node_modules/
 *.log
 
 worker/seed-batches/
+
+.openai/
+.env*
+*.zip
