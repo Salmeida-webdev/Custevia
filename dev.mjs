@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import worker from './worker/index.js';
 import {makeDB} from './tests/support.js';
-const DB=makeDB(),root=resolve('dist'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'};
+const DB=makeDB(),root=resolve('dist'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp'};
 createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://localhost:4173');

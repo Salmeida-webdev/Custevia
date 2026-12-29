@@ -32,4 +32,4 @@ const paths={
  refresh:'<path d="M20 9a8 8 0 0 0-14-4L3 8m0-5v5h5m-4 7a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/>'
 };
 export function icon(name,size=20){return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.grid)+'</svg>'}
-export const brand=(small=false)=>'<span class="brand '+(small?'small':'')+'"><img src="/assets/mark.svg" alt=""><strong>Custevia</strong></span>';
+export const brand=(small=false)=>'<span class="brand '+(small?'small':'')+'"><img src="/assets/custevia-logo.png" alt="Custevia" width="900" height="209"></span>';

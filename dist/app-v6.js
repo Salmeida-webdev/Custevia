@@ -23,23 +23,46 @@ const btn=(label,act,ico='',cls='',extra='')=>'<button type="button" class="btn 
 const pill=v=>'<span class="pill '+(/Crítica|Restrito|Revogado|Descartado/.test(v)?'bad':/Pendente|análise|Novo|Recebida|Alta|Solicitado/.test(v)?'warn':'')+'"><i class="dot"></i>'+esc(v||'Sem status')+'</span>';
 let timer;function tell(s){toast.textContent=s;clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',4000)}
 async function api(path,method='GET',body){
- const r=await fetch(API+'/'+path,{method,headers:{...(state.token?{Authorization:'Bearer '+state.token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const r=await fetch(API+'/'+path,{method,signal:AbortSignal.timeout(path==='login'?20000:12000),headers:{...(state.token?{Authorization:'Bearer '+state.token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
  let data;try{data=await r.json()}catch{throw Error('Resposta inválida da API.')}
  if(!r.ok){if(r.status===401&&state.session){state.token='';state.session=null;sessionStorage.removeItem('custevia-token');location.hash='#login'}throw Error(data.error||'Falha na operação.')}return data;
 }
 function modal(title,body){overlay.innerHTML='<div class="overlay"><section class="modal" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="modal-head"><h3>'+esc(title)+'</h3><button class="iconbtn" data-action="close" aria-label="Fechar">'+icon('close')+'</button></div>'+body+'</section></div>';overlay.querySelectorAll('form').forEach(f=>f.method='post');overlay.querySelector('input,select,button')?.focus()}
 function close(){overlay.innerHTML=''}
 function go(page){close();state.menu=false;location.hash='#'+page}
+const photo=n=>'/assets/editorial-'+n+'.webp';
+const roleInfo={
+ platform:['01','Gestão de empresas e planos'],
+ admin:['02','Equipe, departamentos e aprovações'],
+ dpo:['03','Privacidade e direitos dos titulares'],
+ security:['04','Eventos, riscos e recuperação'],
+ employee:['05','Documentos e solicitações'],
+ auditor:['06','Consulta de evidências e relatórios']
+};
+function publicHeader(){
+ return '<header class="public-nav"><a href="#home" aria-label="Custevia · Início">'+brand()+'</a><nav class="navlinks" aria-label="Navegação principal"><a href="#recursos">Soluções</a><a href="#fluxo">Como funciona</a><a href="#setores">Setores</a><a href="#portal">Portal do titular</a></nav><div class="actions">'+btn('Acessar plataforma','login','lock','primary')+'</div></header>';
+}
 function landing(){
- root.innerHTML='<div class="landing"><header class="public-nav"><a href="#home" aria-label="Custevia">'+brand()+'</a><nav class="navlinks"><a href="#recursos">Recursos</a><a href="#portal">Portal do titular</a></nav><div class="actions">'+btn('Portal','portal','inbox','ghost')+btn('Acessar plataforma','login','lock','primary')+'</div></header><main><section class="hero"><div class="hero-copy"><div class="eyebrow">Governança de informações</div><h1>Proteção de dados com <span>visibilidade.</span></h1><p>Da classificação à recuperação, acompanhe o ciclo de vida das informações em uma plataforma de privacidade e continuidade empresarial.</p><div class="actions">'+btn('Explorar demonstração','login','grid','primary')+btn('Conhecer recursos','features','layers','ghost')+'</div></div></section><section class="section" id="recursos"><div class="section-head"><div><div class="eyebrow">A plataforma</div><h2>Uma visão integrada da operação</h2><p>Áreas conectadas para equipes de governança, segurança e auditoria.</p></div></div><div class="feature-grid">'+[
- ['glass.webp','Inventário e privacidade','Classifique ativos, registre tratamentos e acompanhe solicitações dos titulares.','assets'],
- ['operations.webp','Segurança operacional','Investigue eventos, revise acessos e conduza incidentes com histórico.','security'],
- ['archive.webp','Continuidade e evidências','Crie cópias protegidas, teste a recuperação e organize políticas internas.','backup']
- ].map(([img,title,desc])=>'<article class="feature"><img src="/assets/'+img+'" alt="" loading="lazy"><div class="feature-content"><div class="eyebrow">Custevia</div><h3>'+title+'</h3><p>'+desc+'</p></div></article>').join('')+'</div></section><section class="section"><div class="panel"><div class="eyebrow">Ambiente demonstrativo</div><h2>Explore com dados fictícios</h2><p>Escolha um perfil e uma organização para testar os fluxos. Cada nova sessão cria um espaço isolado.</p><div class="actions" style="margin-top:16px">'+btn('Entrar na demonstração','login','lock','primary')+btn('Solicitar dados','portal','inbox')+'</div></div></section></main>'+footer()+'</div>';
+ root.innerHTML='<div class="landing">'+publicHeader()+'<main><section class="hero"><div class="hero-copy"><div class="eyebrow"><i class="live-dot"></i> Governança corporativa</div><h1>Seus dados sob <span>controle.</span></h1><p>Centralize a proteção de informações, a privacidade e a continuidade da operação em uma plataforma para toda a empresa.</p><div class="actions">'+btn('Acessar plataforma','login','lock','primary')+'<a class="btn ghost" href="#recursos">Explorar soluções <span aria-hidden="true">↗</span></a></div><div class="hero-caption"><span>01 / 03</span><i></i><span>Privacidade · Segurança · Continuidade</span></div></div><div class="hero-media"><img src="/assets/datacenter.webp" alt="Corredor de servidores com iluminação esmeralda" fetchpriority="high"><div class="hero-image-label"><span class="live-dot"></span> Infraestrutura de informação</div></div></section>'+
+ '<section class="section intro"><div class="eyebrow">A plataforma</div><h2>Uma visão completa da informação</h2><p>Da origem ao descarte, conecte responsáveis, controles e evidências em cada etapa do ciclo de vida dos dados.</p></section>'+
+ '<section class="section solutions" id="recursos"><div class="section-head"><div><div class="eyebrow">Soluções integradas</div><h2>Três frentes de atuação</h2></div></div><div class="feature-grid">'+[
+ ['glass.webp','01','Governança e privacidade','Classifique ativos, mapeie fluxos e acompanhe as solicitações de titulares.'],
+ ['operations.webp','02','Segurança e acesso','Investigue eventos, revise permissões e registre a resposta a incidentes.'],
+ ['archive.webp','03','Continuidade e evidências','Organize políticas, execute exercícios e acompanhe cópias de segurança.']
+ ].map(([img,n,title,desc])=>'<article class="feature"><img src="/assets/'+img+'" alt="" loading="lazy"><div class="feature-content"><div class="eyebrow">'+n+' / Solução</div><h3>'+title+'</h3><p>'+desc+'</p></div></article>').join('')+'</div></section>'+
+ '<section class="section process-section" id="fluxo"><div><div class="eyebrow">Como funciona</div><h2>Do inventário à recuperação</h2><p>Equipes trabalham sobre registros relacionados e mantêm o histórico das decisões.</p></div><div class="process-list">'+[
+ ['01','Mapear','Cadastre ativos, origens, finalidades e responsáveis.'],
+ ['02','Proteger','Revise acessos, políticas, prazos e controles.'],
+ ['03','Responder','Registre incidentes, acompanhe alertas e teste a recuperação.']
+ ].map(([n,t,d])=>'<article><span>'+n+'</span><div><h3>'+t+'</h3><p>'+d+'</p></div></article>').join('')+'</div></section>'+
+ '<section class="section sectors" id="setores"><div class="section-head"><div><div class="eyebrow">Aplicações</div><h2>Para diferentes operações</h2></div></div><div class="sector-grid">'+[
+ [9,'Jurídico e conformidade'],[18,'Saúde e clínicas'],[22,'Tecnologia e operações'],[24,'Empresas e consultorias']
+ ].map(([n,t])=>'<article class="sector"><img src="'+photo(n)+'" alt="" loading="lazy"><h3>'+t+'</h3></article>').join('')+'</div></section>'+
+ '<section class="section"><div class="closing"><div><div class="eyebrow">Acesso à plataforma</div><h2>Conheça os seis perfis de trabalho</h2><p>Explore os recursos disponíveis para cada responsabilidade.</p></div>'+btn('Escolher perfil','login','users','primary')+'</div></section></main>'+footer()+'</div>';
 }
 function login(){
  const resume=!!state.session;
- root.innerHTML='<div class="public-nav"><a href="#home">'+brand()+'</a>'+btn('Voltar ao início','home','grid','ghost')+'</div><main class="portal-wrap"><div class="panel stack"><div class="eyebrow">Acesso demonstrativo</div><h2>Entrar na Custevia</h2><p>Selecione o perfil para preencher as credenciais de demonstração.</p><form method="post" id="login-form" class="stack"><label class="field">Perfil<select name="role">'+Object.entries(roles).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label class="field">Senha demonstrativa<input name="password" type="password" autocomplete="current-password" value="Custevia@2026" required></label>'+(resume?'<label><input type="checkbox" name="resume" checked> Manter o espaço atual</label>':'')+'<button class="btn primary" type="submit">'+icon('lock')+' Entrar no painel</button></form><p class="notice">Credenciais públicas para teste. Não insira dados pessoais reais.</p></div></main>'+footer();
+ root.innerHTML=publicHeader()+'<main class="login-layout"><section class="login-intro"><div class="eyebrow">Custevia / Acesso</div><h1>Escolha seu perfil</h1><p>Selecione sua área de atuação para acessar o espaço de trabalho.</p></section><form method="post" id="login-form" class="login-form"><fieldset><legend>Perfis disponíveis</legend><div class="role-grid">'+Object.entries(roles).map(([k,v],i)=>'<label class="role-card"><input type="radio" name="role" value="'+k+'" '+(!i?'checked':'')+' required><span class="role-number">'+roleInfo[k][0]+'</span><strong>'+esc(v)+'</strong><small>'+esc(roleInfo[k][1])+'</small></label>').join('')+'</div></fieldset><div class="login-settings"><label class="field">Organização<select name="org">'+Object.entries(orgs).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label class="field">Senha de acesso<input name="password" type="password" autocomplete="current-password" value="Custevia@2026" required></label></div>'+(resume?'<label class="resume"><input type="checkbox" name="resume" checked> Manter o espaço atual</label>':'')+'<div class="login-submit"><p id="login-error" role="alert">Use apenas dados fictícios neste ambiente.</p><button class="btn primary" type="submit">'+icon('lock')+' Entrar no painel</button></div></form></main>'+footer();
 }
 function portal(){
  const invite=new URLSearchParams(location.hash.split('?')[1]||'').get('convite')||state.session?.invite||'';
@@ -61,9 +84,9 @@ async function dashboard(){
  const risk=Object.entries(d.risk||{}),total=risk.reduce((a,[,v])=>a+v,0)||1,colors={'Baixa':'#50ce93','Média':'#e3b165','Alta':'#e88a57','Crítica':'#ec736b'};
  let pos=0;const gradient=risk.map(([k,v])=>{let start=pos;pos+=100*v/total;return (colors[k]||'#72b9a5')+' '+start+'% '+pos+'%'}).join(',');
  const deps=Object.entries(d.departments||{}).sort((a,b)=>b[1]-a[1]);const max=Math.max(1,...deps.map(x=>x[1]));
- content('<div class="page-head"><div><div class="eyebrow">Workspace corporativo</div><h1>Visão geral</h1><p>'+esc(orgs[s.org])+' · '+esc(roles[s.role])+'</p></div>'+btn('Atualizar','refresh','refresh')+'</div><section class="dashboard-banner"><div class="eyebrow">Governança de dados</div><h2>Panorama da organização</h2><p>Indicadores atualizados a partir dos registros disponíveis para seu perfil.</p></section><div class="metric-grid">'+metrics.map(([k,l,n,i])=>'<button class="metric" data-action="navigate" data-page="'+k+'"><div class="metric-top"><span class="ico">'+icon(i)+'</span>'+miniRing(n,d.counts[k])+'</div><strong>'+fmt(n)+'</strong><label>'+l+'</label></button>').join('')+'</div><div class="dash-grid"><section class="panel"><div class="panel-head"><h3>Ativos por departamento</h3>'+icon('chart')+'</div>'+(deps.length?deps.map(([k,v])=>'<button class="bar-row bar-button" data-action="filter-nav" data-page="assets" data-filter="'+esc(k)+'"><span>'+esc(k)+'</span><div class="track"><i style="width:'+100*v/max+'%"></i></div><b>'+v+'</b></button>').join(''):'<p>Sem dados disponíveis para este perfil.</p>')+'</section><section class="panel"><div class="panel-head"><h3>Severidade dos incidentes</h3>'+btn('Ver','navigate','target','ghost','data-page="incidents"')+'</div><div class="ring-wrap"><div class="ring" style="background:'+(gradient?'conic-gradient('+gradient+')':'#29372f')+'"><div class="ring-inner"><strong>'+fmt(risk.reduce((a,x)=>a+x[1],0))+'</strong><span class="muted">Registros</span></div></div><div class="legend">'+risk.map(([k,v])=>'<span><i class="dot" style="color:'+colors[k]+'"></i>'+esc(k)+' · '+v+'</span>').join('')+'</div></div></section></div><div class="dash-grid"><section class="panel"><div class="panel-head"><h3>Incidentes recentes</h3>'+(access[s.role].includes('incidents')?btn('Ver todos','navigate','activity','ghost','data-page="incidents"'):'')+'</div>'+activity(d.incidents,'incidents')+'</section><section class="panel"><div class="panel-head"><h3>Controles e privacidade</h3>'+((access[s.role].includes('controls'))?btn('Ver','navigate','shield','ghost','data-page="controls"'):'')+'</div><div class="ring-wrap"><div class="ring" style="background:conic-gradient(#35d493 '+d.controlRate+'%,#29372f 0)"><div class="ring-inner"><strong>'+d.controlRate+'%</strong><span class="muted">Controles</span></div></div><div class="legend"><span>'+fmt(d.personal)+' ativos pessoais</span><span>'+fmt(d.sensitive)+' ativos sensíveis</span><span>'+fmt(d.pendingPolicies)+' políticas pendentes</span></div></div></section></div>');
+ content('<div class="page-head"><div><div class="eyebrow">Workspace corporativo</div><h1>Visão geral</h1><p>'+esc(orgs[s.org])+' · '+esc(roles[s.role])+'</p></div>'+btn('Atualizar','refresh','refresh')+'</div><section class="dashboard-banner"><img class="banner-photo" src="/assets/editorial-10.webp" alt="" fetchpriority="low"><div class="eyebrow">Governança de dados</div><h2>Panorama da organização</h2><p>Indicadores atualizados a partir dos registros disponíveis para seu perfil.</p></section><div class="metric-grid">'+metrics.map(([k,l,n,i])=>'<button class="metric" data-action="navigate" data-page="'+k+'"><div class="metric-top"><span class="ico">'+icon(i)+'</span>'+miniRing(n,d.counts[k])+'</div><strong>'+fmt(n)+'</strong><label>'+l+'</label></button>').join('')+'</div><div class="dash-grid"><section class="panel"><div class="panel-head"><h3>Ativos por departamento</h3>'+icon('chart')+'</div>'+(deps.length?deps.map(([k,v])=>'<button class="bar-row bar-button" data-action="filter-nav" data-page="assets" data-filter="'+esc(k)+'"><span>'+esc(k)+'</span><div class="track"><i style="width:'+100*v/max+'%"></i></div><b>'+v+'</b></button>').join(''):'<p>Sem dados disponíveis para este perfil.</p>')+'</section><section class="panel"><div class="panel-head"><h3>Severidade dos incidentes</h3>'+btn('Ver','navigate','target','ghost','data-page="incidents"')+'</div><div class="ring-wrap"><div class="ring" style="background:'+(gradient?'conic-gradient('+gradient+')':'#29372f')+'"><div class="ring-inner"><strong>'+fmt(risk.reduce((a,x)=>a+x[1],0))+'</strong><span class="muted">Registros</span></div></div><div class="legend">'+risk.map(([k,v])=>'<span><i class="dot" style="color:'+colors[k]+'"></i>'+esc(k)+' · '+v+'</span>').join('')+'</div></div></section></div><div class="dash-grid"><section class="panel"><div class="panel-head"><h3>Incidentes recentes</h3>'+(access[s.role].includes('incidents')?btn('Ver todos','navigate','activity','ghost','data-page="incidents"'):'')+'</div>'+activity(d.incidents,'incidents')+'</section><section class="panel"><div class="panel-head"><h3>Controles e privacidade</h3>'+((access[s.role].includes('controls'))?btn('Ver','navigate','shield','ghost','data-page="controls"'):'')+'</div><div class="ring-wrap"><div class="ring" style="background:conic-gradient(#35d493 '+d.controlRate+'%,#29372f 0)"><div class="ring-inner"><strong>'+d.controlRate+'%</strong><span class="muted">Controles</span></div></div><div class="legend"><span>'+fmt(d.personal)+' ativos pessoais</span><span>'+fmt(d.sensitive)+' ativos sensíveis</span><span>'+fmt(d.pendingPolicies)+' políticas pendentes</span></div></div></section></div>');
 }
-function activity(rs,k){return rs?.length?rs.map(r=>'<div class="activity-row"><span class="ico">'+icon(modules[k].icon)+'</span><div><strong>'+esc(r.name)+'</strong><p>'+esc(r.department||'Organização')+'</p></div><button class="iconbtn" data-action="navigate" data-page="'+k+'" aria-label="Abrir módulo">'+icon('eye',17)+'</button></div>').join(''):'<p>Sem registros disponíveis.</p>'}
+function activity(rs,k){return rs?.length?rs.map((r,i)=>'<div class="activity-row"><img class="activity-photo" src="'+photo(13+i%8)+'" alt="" loading="lazy"><div><strong>'+esc(r.name)+'</strong><p>'+esc(r.department||'Organização')+'</p></div><button class="iconbtn" data-action="navigate" data-page="'+k+'" aria-label="Abrir módulo">'+icon('eye',17)+'</button></div>').join(''):'<p>Sem registros disponíveis.</p>'}
 async function modulePage(k){
  selectedAssets.clear();
  if(k==='audit'){const d=await api('audit');state.records=d.rows.map(r=>({id:r.id,name:r.action,department:r.kind,status:'Registrado',date:new Date(r.at).toLocaleString('pt-BR'),owner:r.actor,description:r.target}));}
@@ -74,11 +97,16 @@ function renderModule(k){
  const m=modules[k],actions=(can(k)&&k!=='audit'?btn('Novo registro','create','plus','primary'):'')+(k==='assets'&&can(k)?btn('Importar CSV','import','download')+(state.session.role!=='employee'?btn('Editar em lote','bulk','edit'):''):'')+(k==='retention'&&['platform','admin','dpo'].includes(state.session.role)?btn('Verificar vencimentos','retention-check','clock'):'')+(['alerts','events'].includes(k)&&can('alerts')?btn('Simular evento','simulate','activity'):'')+(k==='backup'&&can(k)?btn('Criar backup','backup-create','database','primary')+btn('Cópias e exercícios','backup-list','history')+btn('Agendamento','schedule','clock'):'')+(k==='permissions'?btn('Consultar acessos','access-view','key'):'')+(k==='map'?btn('Mapa visual','map-view','network'):'');
  content('<div class="page-head"><div><div class="eyebrow">'+esc(m.group)+'</div><h1>'+esc(m.name)+'</h1><p>'+fmt(state.records.length)+' registros disponíveis</p></div><div class="actions">'+actions+'</div></div>'+(k==='backup'?'<div class="notice">As cópias são criptografadas e verificadas na recuperação. Exercícios são registrados em Continuidade.</div>':'')+'<div class="toolbar"><label class="search">'+icon('search',19)+'<input id="filter" placeholder="Pesquisar registros" aria-label="Pesquisar registros" value="'+esc(state.filter)+'"></label><select id="status-filter" aria-label="Filtrar status"><option value="">Todos os status</option>'+[...new Set(state.records.map(r=>r.status).filter(Boolean))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select>'+btn('Exportar','export','download')+'</div><div id="module-results"></div>');renderCards(k);
 }
+function cardDescription(r,k){
+ const v=r.description||r.purpose||r.reason||r.plan||r.notes||r.type||modules[k].singular;
+ return typeof v==='string'&&v.startsWith('{')?modules[k].singular+' · Relatório registrado':v;
+}
+const modulePhoto={assets:0,map:11,processing:3,consents:12,requests:13,permissions:4,documents:9,retention:15,events:6,alerts:16,rules:7,incidents:20,credentials:19,backup:1,continuity:18,policies:5,controls:8,members:2,departments:23,plans:10,audit:14};
 function renderCards(k){
  let rs=state.records.filter(r=>(!state.status||r.status===state.status)&&JSON.stringify(r).toLocaleLowerCase().includes(state.filter.toLocaleLowerCase()));
- const total=rs.length;rs=rs.slice(0,state.offset+24);
+ const total=rs.length;rs=rs.slice(state.offset,state.offset+24);
  const el=document.querySelector('#module-results');if(!el)return;
- el.innerHTML=rs.length?'<div class="record-grid">'+rs.map(r=>'<article class="record"><div class="record-top"><span class="ico">'+icon(modules[k].icon)+'</span>'+pill(r.status)+(k==='assets'&&can(k)&&state.session.role!=='employee'?'<input type="checkbox" aria-label="Selecionar ativo" data-asset-check="'+esc(r.id)+'" '+(selectedAssets.has(r.id)?'checked':'')+'>':'')+'</div><h3>'+esc(r.name)+'</h3><p>'+esc(r.description||r.purpose||r.reason||r.plan||r.notes||r.type||modules[k].singular)+'</p><div class="record-meta">'+[r.department,r.classification,r.severity,r.expires].filter(Boolean).map(v=>'<span class="tag">'+esc(v)+'</span>').join('')+'</div><div class="record-bottom"><span class="muted" style="font-size:13px">'+esc(r.owner||'')+'</span>'+btn('Abrir','detail','eye','ghost','data-id="'+esc(r.id)+'"')+'</div></article>').join('')+'</div>'+(total>rs.length?'<div class="actions" style="margin-top:16px">'+btn('Carregar mais','more','plus')+'<span class="muted">'+rs.length+' de '+total+'</span></div>':''):'<div class="empty"><h3>Nenhum registro encontrado</h3><p>Ajuste os filtros ou crie um registro, se autorizado.</p></div>';
+ el.innerHTML=rs.length?'<div class="record-grid">'+rs.map((r,i)=>'<article class="record visual-record"><div class="record-image"><img src="'+photo(((modulePhoto[k]||0)+i)%24+1)+'" alt="" loading="lazy"></div><div class="record-body"><div class="record-top">'+pill(r.status)+(k==='assets'&&can(k)&&state.session.role!=='employee'?'<input type="checkbox" aria-label="Selecionar ativo" data-asset-check="'+esc(r.id)+'" '+(selectedAssets.has(r.id)?'checked':'')+'>':'')+'</div><h3>'+esc(r.name)+'</h3><p>'+esc(cardDescription(r,k))+'</p><div class="record-meta">'+[r.department,r.classification,r.severity,r.expires].filter(Boolean).map(v=>'<span class="tag">'+esc(v)+'</span>').join('')+'</div><div class="record-bottom"><span class="muted" style="font-size:13px">'+esc(r.owner||'')+'</span>'+btn('Abrir','detail','eye','ghost','data-id="'+esc(r.id)+'"')+'</div></div></article>').join('')+'</div>'+((total>24)?'<div class="actions pagination">'+(state.offset?btn('Anterior','previous','refresh'):'')+'<span class="muted">'+(state.offset+1)+'–'+Math.min(state.offset+24,total)+' de '+total+'</span>'+(total>state.offset+24?btn('Próxima página','more','plus'):'')+'</div>':''):'<div class="empty"><h3>Nenhum registro encontrado</h3><p>Ajuste os filtros ou crie um registro, se autorizado.</p></div>';
 }
 function formField(f,v='',k=''){
  let opts=f==='status'&&flows[k]?flows[k]:f==='role'?Object.keys(roles):options[f];
@@ -143,7 +171,7 @@ function reports(){
 }
 async function refresh(){
  const p=location.hash.slice(1)||'home';
- if(p==='home'||p==='recursos'){state.page='home';landing();if(p==='recursos')document.querySelector('#recursos')?.scrollIntoView();return}
+ if(['home','recursos','fluxo','setores'].includes(p)){state.page='home';landing();if(p!=='home')document.getElementById(p)?.scrollIntoView();else window.scrollTo(0,0);return}
  if(p==='login'){state.page='login';login();return}
  if(p.startsWith('portal')){state.page='portal';portal();portalCompanies(document.querySelector('#portal-form [name=invite]')?.value);return}
  if(p.startsWith('app/')){
@@ -170,13 +198,14 @@ document.addEventListener('click',async e=>{
   else if(a==='home')go('home');
   else if(a==='login')go('login');
   else if(a==='portal'){state.portalTab='new';go('portal');if(location.hash==='#portal')portal()}
-  else if(a==='features')go('recursos');
+  else if(a==='features')location.hash='#recursos';
   else if(a==='portal-new'||a==='portal-track'){state.portalTab=a==='portal-track'?'track':'new';portal()}
   else if(a==='navigate')go('app/'+b.dataset.page);
   else if(a==='filter-nav'){state.pendingFilter={kind:b.dataset.page,value:b.dataset.filter};go('app/'+b.dataset.page)}
   else if(a==='menu'){state.menu=!state.menu;document.querySelector('.shell')?.classList.toggle('menu-open',state.menu)}
   else if(a==='refresh')await refresh();
-  else if(a==='more'){state.offset+=24;renderCards(k)}
+  else if(a==='more'){state.offset+=24;renderCards(k);document.querySelector('#module-results')?.scrollIntoView()}
+  else if(a==='previous'){state.offset=Math.max(0,state.offset-24);renderCards(k);document.querySelector('#module-results')?.scrollIntoView()}
   else if(a==='create')editor(k);
   else if(a==='detail')await detail(k,b.dataset.id);
   else if(a==='edit')editor(k,state.selected);
@@ -234,6 +263,7 @@ document.addEventListener('submit',async e=>{
  try{
   if(f.getAttribute('id')==='login-form'){
    if(data.resume&&state.token)data.resume=state.token;else delete data.resume;
+   const error=document.querySelector('#login-error');if(error)error.textContent='Conectando ao painel…';
    const r=await api('login','POST',data);state.token=r.token;sessionStorage.setItem('custevia-token',r.token);state.session={role:r.role,org:r.org,invite:r.invite,companies:r.companies};mergeCompanies(r.companies);go('app/dashboard');
   }else if(f.getAttribute('id')==='record-form'){
    const k=f.dataset.kind,id=f.dataset.id;if(id&&k==='map'){data.x=state.selected?.x;data.y=state.selected?.y}await api('records/'+k+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',data);close();await modulePage(k);tell('Registro salvo.');
@@ -261,7 +291,7 @@ document.addEventListener('submit',async e=>{
   }else if(f.getAttribute('id')==='export-form'){
    const k=data.kind;const rs=k==='audit'?(await api('audit')).rows:(await api('records/'+k)).rows;await api('export','POST',{kind:k});downloadReport(k,rs,data.format);close();tell('Relatório exportado.');
   }
- }catch(err){tell(err.message)}finally{if(submit)submit.disabled=false}
+ }catch(err){if(f.getAttribute('id')==='login-form'){const el=document.querySelector('#login-error');if(el)el.textContent=err.name==='TimeoutError'?'A conexão demorou. Tente entrar novamente.':err.message;}tell(err.message)}finally{if(submit)submit.disabled=false}
 });
 async function importCSV(file){
  if(!file)return;
@@ -274,7 +304,12 @@ async function importCSV(file){
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 async function init(){
- if(state.token){try{state.session=await api('session');mergeCompanies(state.session.companies)}catch{state.token='';sessionStorage.removeItem('custevia-token')}}
+ const route=location.hash.slice(1)||'home';
+ if(state.token&&route.startsWith('app/')){
+  root.innerHTML='<main class="startup"><div class="eyebrow">Custevia</div><h2>Restaurando seu espaço</h2><p>Validando a sessão com segurança.</p></main>';
+  try{state.session=await api('session');mergeCompanies(state.session.companies)}
+  catch{state.token='';sessionStorage.removeItem('custevia-token');location.hash='#login'}
+ }else if(state.token){state.token='';sessionStorage.removeItem('custevia-token')}
  await refresh();
 }
 init().catch(e=>tell(e.message));
